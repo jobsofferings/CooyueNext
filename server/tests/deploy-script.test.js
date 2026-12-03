@@ -107,3 +107,19 @@ test('Compose uses the production Dockerfile with locked dependencies and bounde
   assert.match(dockerfile, /SCARF_ANALYTICS=false DO_NOT_TRACK=1 yarn install --frozen-lockfile/);
   assert.match(dockerfile, /NODE_OPTIONS=--max-old-space-size=1024 yarn build/);
 });
+
+test('Next build reaches the host backend without replacing the public or runtime API address', () => {
+  const root = path.resolve(__dirname, '../..');
+  const compose = readFileSync(path.join(root, 'docker-compose.yml'), 'utf8');
+  const nextService = compose.split('\n  next-app:\n')[1].split('\n  server:\n')[0];
+  const build = nextService.split('\n    image:')[0];
+  assert.match(build, /SEO_API_URL: \$\{BUILD_API_URL:-http:\/\/host\.docker\.internal:3001\}/);
+  assert.match(build, /extra_hosts:\s+- "host\.docker\.internal:host-gateway"/);
+  assert.match(nextService, /SEO_API_URL=http:\/\/server:3001/);
+  assert.match(build, /NEXT_PUBLIC_API_URL: \$\{NEXT_PUBLIC_API_URL:-http:\/\/43\.139\.70\.61:3001\}/);
+  const dockerfile = readFileSync(path.join(root, 'next/docker/Dockerfile'), 'utf8');
+  const [builder, runner] = dockerfile.split('FROM base AS builder')[1].split('FROM base AS runner');
+  assert.match(builder, /^ARG SEO_API_URL$/m);
+  assert.match(builder, /^ENV SEO_API_URL=\$SEO_API_URL$/m);
+  assert.doesNotMatch(runner, /^ENV SEO_API_URL=/m);
+});

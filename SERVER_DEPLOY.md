@@ -20,6 +20,7 @@ bash deploy.sh
 - Webhook 使用 `bash deploy.sh --pull-only`：只拉取部署，不替访客请求提交本地文件；工作区有改动时明确停止，不再自动 stash，因此不会默默漏掉暂存内容。
 - 旧版本的 `deploy.sh` 仅 stash 后拉取，不包含本地提交；该行为已替换。当前脚本限定 `/root/CooyueNext` 的 `main` 和既有 Cooyue `origin`。部署测试命令：`node --test server/tests/deploy-script.test.js`。
 - Compose 实际使用 `next/docker/Dockerfile`，不是根层备用的 `next/Dockerfile`；两者均复制并遵守 `next/yarn.lock`，关闭 Scarf 安装统计，并限制构建 Node 堆内存为 1024MB，避免小内存服务器构建失控。实际服务编排以根目录 `docker-compose.yml` 为准。
+- Next 构建时通过宿主机网关访问已运行的产品 API：构建参数 `SEO_API_URL` 默认是 `http://host.docker.internal:3001`，Compose 会注入对应的 host-gateway 映射。远程构建可用 `BUILD_API_URL` 覆盖。此配置不改变浏览器公网 API 地址，运行容器继续使用 `http://server:3001`；首次部署需要先提供可访问的后端。
 
 ---
 

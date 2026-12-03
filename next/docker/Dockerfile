@@ -26,8 +26,10 @@ FROM base AS builder
 WORKDIR /app
 ARG NEXT_PUBLIC_API_URL=http://43.139.70.61:3001
 ARG NEXT_PUBLIC_SITE_URL=https://www.cooyue.tech
+ARG SEO_API_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
+ENV SEO_API_URL=$SEO_API_URL
 # 从 deps 阶段复制已安装的依赖
 COPY --from=deps /app/node_modules ./node_modules
 # 复制项目源代码

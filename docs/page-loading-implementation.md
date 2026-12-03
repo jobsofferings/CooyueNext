@@ -32,7 +32,9 @@
 
 SEO 数据独立缓存一小时，标题等更新可能晚于正文。若将来需要发布后立即更新或强制下架，应额外接入经过认证的 `revalidatePath` / `revalidateTag` 管理端通知，而不是向公众开放缓存失效接口。询盘选品仍由后端按当前公开状态重新验证，不信任旧页面中的产品数据。
 
-构建环境需要能访问已运行的产品 API。Docker 构建用现有 `NEXT_PUBLIC_API_URL`，运行时用容器内部 `SEO_API_URL`，无需新增环境变量或凭据。
+构建环境需要能访问已运行的产品 API。Compose 构建通过 `host.docker.internal:host-gateway` 访问宿主机已发布的 3001 端口，将 `http://host.docker.internal:3001` 作为构建阶段的 `SEO_API_URL`，避免中英文分页请求绕行公网后超时。远程构建时可用 `BUILD_API_URL` 指定构建环境可达的后端地址；不包含任何凭据。
+
+浏览器使用的 `NEXT_PUBLIC_API_URL` 不变，运行时仍使用 Compose 内网 `SEO_API_URL=http://server:3001`。构建专用地址不写入运行镜像的环境变量。首次部署尚未有后端时，需要先提供可访问的后端；接口故障仍必须阻止构建，不返回空目录或跳过产品预生成。
 
 ## 搜索与 3D 边界
 
