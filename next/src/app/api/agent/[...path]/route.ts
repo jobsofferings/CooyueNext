@@ -16,7 +16,8 @@ async function proxy(request: NextRequest, { params }: { params: { path: string[
   const endpoint = params.path.join('/')
   const allowed = request.method === 'POST'
     ? endpoint === 'sessions' || new RegExp(`^sessions/${uuid}/(?:messages|contexts(?:/${uuid}/activate)?)$`, 'i').test(endpoint)
-    : request.method === 'GET' && new RegExp(`^sessions/${uuid}$`, 'i').test(endpoint)
+    : request.method === 'DELETE' ? new RegExp(`^sessions/${uuid}/contexts/${uuid}$`, 'i').test(endpoint)
+      : request.method === 'GET' && new RegExp(`^sessions/${uuid}$`, 'i').test(endpoint)
   if (!allowed) return fail('NOT_FOUND', 404)
   const origin = request.headers.get('origin')
   const publicOrigin = process.env.NEXT_PUBLIC_SITE_URL ? new URL(process.env.NEXT_PUBLIC_SITE_URL).origin : request.nextUrl.origin
@@ -98,3 +99,4 @@ async function proxy(request: NextRequest, { params }: { params: { path: string[
 
 export const GET = proxy
 export const POST = proxy
+export const DELETE = proxy

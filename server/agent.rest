@@ -43,6 +43,11 @@ GET {{siteUrl}}/api/agent/sessions/{{sessionId}}
 x-cooyue-agent: 1
 Cookie: cooyue_agent_visitor={{visitorCookie}}
 
+### Delete one browser-owned, idle conversation; retains audit/usage, rejects running contexts with 409
+DELETE {{siteUrl}}/api/agent/sessions/{{sessionId}}/contexts/{{historyContextId}}
+x-cooyue-agent: 1
+Cookie: cooyue_agent_visitor={{visitorCookie}}
+
 ### A second context may search concurrently; max 2 per visitor, one per context
 POST {{siteUrl}}/api/agent/sessions/{{sessionId}}/messages
 Content-Type: application/json

@@ -56,6 +56,32 @@ function createStore(pool) {
         return { ...session, context_id: contextId, clarification_count: target.clarificationCount };
       });
     },
+    async deleteContext(sessionId, visitorHash, contextId) {
+      return transaction(async (client) => {
+        const session = await owned(client, sessionId, visitorHash, true);
+        const target = session.open_contexts.find((context) => context.id === contextId);
+        if (!target) throw failure("CONTEXT_NOT_FOUND", 404);
+        if (target.active_run && new Date(target.busy_until) > new Date()) throw failure("CONTEXT_BUSY", 409);
+        if (target.active_run) await client.query("UPDATE agent.runs SET status = 'timeout', error_code = 'WORKER_INTERRUPTED', finished_at = now() WHERE id = $1 AND status = 'running'", [target.active_run]);
+        const history = session.history.filter((turn) => (turn.contextId || session.id) !== contextId);
+        const remaining = session.open_contexts.filter((context) => context.id !== contextId);
+        let nextId = session.context_id === contextId
+          ? contextsOf(session).find((context) => context.id !== contextId && remaining.some((entry) => entry.id === context.id))?.id
+          : session.context_id;
+        if (!nextId) {
+          nextId = randomUUID();
+          await client.query("INSERT INTO agent.contexts(id, session_id) VALUES($1,$2)", [nextId, sessionId]);
+          remaining.push({ id: nextId, clarification_count: 0, has_history: false });
+        }
+        const clarificationCount = remaining.find((context) => context.id === nextId)?.clarification_count || 0;
+        const updated = { ...session, history, open_contexts: remaining, context_id: nextId, clarification_count: clarificationCount };
+        await client.query("DELETE FROM agent.contexts WHERE session_id = $1 AND id = $2", [sessionId, contextId]);
+        await client.query(`UPDATE agent.sessions SET history = $2, context_summaries = $3, context_id = $4,
+          clarification_count = $5, context_revision = context_revision + 1 WHERE id = $1`,
+        [sessionId, JSON.stringify(history), JSON.stringify(contextMetadata(updated)), nextId, clarificationCount]);
+        return owned(client, sessionId, visitorHash);
+      });
+    },
     async checkpoint(runId, metrics, status = "running") {
       await pool.query({ text: "UPDATE agent.runs SET metrics = metrics || $2::jsonb WHERE id = $1 AND status = $3", values: [runId, JSON.stringify(metrics), status], query_timeout: 4000 });
     },

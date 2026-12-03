@@ -14,6 +14,12 @@
 .history h2 { margin: 0 0 0 10px; font-size: 14px; color: #4e657e; }
 .historyToggle { display: none; }
 .historyList { display: grid; align-content: start; gap: 8px; min-height: 0; overflow-y: auto; }
+.historyRow { display: flex; align-items: center; min-width: 0; gap: 2px; }
+.historyRow .historyItem { flex: 1; }
+.historyDelete { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 36px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #77899d; cursor: pointer; }
+.historyDelete:hover:not(:disabled) { color: #a32c3b; border-color: #edcbd0; background: #fff4f5; }
+.historyDelete:disabled { opacity: .4; cursor: not-allowed; }
+.historyDelete:focus-visible { outline: 2px solid #375f8c; outline-offset: 1px; }
 .historyItem { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 12px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #3f5670; text-align: left; cursor: pointer; }
 .historyItem > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; }
 .historyItem small { font-size: 11px; color: #77899d; }

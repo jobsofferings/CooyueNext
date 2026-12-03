@@ -409,22 +409,68 @@ test("fixed news reader rejects redirects and preserves split multibyte UTF-8", 
   assert.equal(news[0].card.title, "采购指南");
 });
 
-function modelClient(chunks) {
-  return { chat: { completions: { async create() { return (async function* () { for (const chunk of chunks) yield chunk; })(); } } } };
+function modelClient(response) {
+  return { chat: { completions: { async create() { return response; } } } };
 }
 
-test("SDK adapter assembles streamed tool arguments and rejects unfinished or parallel tools", async () => {
-  const chunks = [
-    { choices: [{ delta: { tool_calls: [{ index: 0, id: "call_1", function: { name: "search_public_content", arguments: '{"query":"甲' } }] } }] },
-    { choices: [{ delta: { tool_calls: [{ index: 0, function: { arguments: '烷","type":"product"}' } }] }, finish_reason: "tool_calls" }] },
-    { choices: [], usage: { total_tokens: 7 } },
-  ];
+test("SDK adapter requests complete tool arguments without streaming, preserving usage and cancellation", async () => {
+  const call = { id: "call_1", type: "function", function: { name: "search_public_content",
+    arguments: '{"query":"甲烷","type":"product","intent":"new_search","title":"甲烷设备"}' } };
+  const signal = new AbortController().signal;
+  let requests = 0;
+  const client = { chat: { completions: { async create(request, options) {
+    requests += 1;
+    assert.equal(request.stream, false);
+    assert.ok(!Object.hasOwn(request, "stream_options"));
+    assert.equal(request.parallel_tool_calls, false);
+    assert.equal(request.tool_choice.function.name, "search_public_content");
+    assert.equal(options.signal, signal);
+    return { choices: [{ message: { role: "assistant", tool_calls: [call] }, finish_reason: "tool_calls" }], usage: { total_tokens: 7 } };
+  } } } };
   let tokens;
-  const result = await createProvider(config, modelClient(chunks)).select([], "甲烷", new AbortController().signal, (usage) => { tokens = usage.total_tokens; });
-  assert.equal(result.input.query, "甲烷");
+  const marks = [];
+  const result = await createProvider(config, client).select([], "甲烷", signal, (usage) => { tokens = usage.total_tokens; }, (mark) => marks.push(mark));
+  assert.deepEqual(result.input, { query: "甲烷", type: "product", intent: "new_search", title: "甲烷设备" });
+  assert.deepEqual(result.call, call);
   assert.equal(tokens, 7);
-  await assert.rejects(createProvider(config, modelClient(chunks.slice(0, 1))).select([], "hello", undefined, () => {}), /INCOMPLETE_MODEL_RESPONSE/);
-  await assert.rejects(createProvider(config, modelClient([{ choices: [{ delta: { tool_calls: [{ index: 1 }] } }] }])).select([], "hello", undefined, () => {}), /TOOL_BUDGET_EXCEEDED/);
+  assert.equal(requests, 1);
+  assert.ok(marks.some((mark) => mark.argumentChars === call.function.arguments.length));
+});
+
+test("SDK adapter rejects unfinished, parallel, missing and invalid complete tool calls", async () => {
+  const call = { id: "call_1", type: "function", function: { name: "search_public_content", arguments: '{"query":"甲烷","type":"product"}' } };
+  const select = (calls, finishReason = "tool_calls") => createProvider(config, modelClient({
+    choices: [{ message: { tool_calls: calls }, finish_reason: finishReason }],
+  })).select([], "甲烷", undefined, () => {});
+  for (const reason of [null, "length", "stop"]) await assert.rejects(select([call], reason), /INCOMPLETE_MODEL_RESPONSE/);
+  await assert.rejects(select([call, { ...call, id: "call_2" }]), /TOOL_BUDGET_EXCEEDED/);
+  await assert.rejects(select([]), /INVALID_TOOL_CALL/);
+  await assert.rejects(select(undefined), /INVALID_TOOL_CALL/);
+  await assert.rejects(select([{ ...call, function: { ...call.function, name: "send_email" } }]), /INVALID_TOOL_CALL/);
+  for (const args of ["", "{", "null", '{"query":"甲烷","type":"private"}', '{"query":"甲烷","type":"product","url":"https://example.test"}', " ".repeat(4097) + call.function.arguments]) {
+    await assert.rejects(select([{ ...call, function: { ...call.function, arguments: args } }]), /INVALID_TOOL_ARGUMENTS/);
+  }
+});
+
+test("SDK adapter keeps explanations streamed after complete tool selection", async () => {
+  const chunks = [
+    { choices: [{ delta: { content: "已找到" } }] },
+    { choices: [{ delta: { content: "相关产品。" }, finish_reason: "stop" }] },
+    { choices: [], usage: { total_tokens: 9 } },
+  ];
+  const signal = new AbortController().signal;
+  const client = { chat: { completions: { async create(request, options) {
+    assert.equal(request.stream, true);
+    assert.deepEqual(request.stream_options, { include_usage: true });
+    assert.equal(options.signal, signal);
+    return (async function* () { for (const chunk of chunks) yield chunk; })();
+  } } } };
+  const deltas = [];
+  let tokens;
+  await createProvider(config, client).explain({ messages: [], call: { id: "call_1" } }, { query: "甲烷", products: [], news: [] },
+    signal, (text) => deltas.push(text), (usage) => { tokens = usage.total_tokens; });
+  assert.deepEqual(deltas, ["已找到", "相关产品。"]);
+  assert.equal(tokens, 9);
 });
 
 test("SDK embeddings require correct dimensions, finite nonzero values, count and indexes", async () => {
@@ -448,9 +494,10 @@ test("real SDK adapter uses only configured completion/embedding endpoints with 
       return Response.json({ data: [{ index: 0, embedding: [1, 0] }], usage: { total_tokens: 2 } });
     }
     assert.equal(body.tool_choice.function.name, "search_public_content");
-    const chunk = { id: "mock", choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: "call_sdk", type: "function",
-      function: { name: "search_public_content", arguments: '{"query":"甲烷","type":"product"}' } }] }, finish_reason: "tool_calls" }] };
-    return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } });
+    assert.equal(body.stream, false);
+    assert.ok(!Object.hasOwn(body, "stream_options"));
+    return Response.json({ id: "mock", choices: [{ index: 0, message: { role: "assistant", tool_calls: [{ id: "call_sdk", type: "function",
+      function: { name: "search_public_content", arguments: '{"query":"甲烷","type":"product"}' } }] }, finish_reason: "tool_calls" }] });
   });
   const provider = createProvider({ ...config, embeddingModel: "mock-embedding" });
   const selection = await provider.select([], "甲烷", new AbortController().signal, () => {});

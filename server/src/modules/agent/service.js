@@ -81,6 +81,9 @@ async function execute({ pool, config, session, message, signal, emit, provider 
       ? [result.products.length ? `${result.products.length} 款产品` : "", result.news.length ? `${result.news.length} 篇文章` : ""].filter(Boolean).join("、")
       : [result.products.length ? `${result.products.length} products` : "", result.news.length ? `${result.news.length} articles` : ""].filter(Boolean).join(" and ");
     text(session.locale === "zh" ? `为您找到 ${counts}，可以查看下方候选。\n\n` : `Found ${counts}. You can explore the candidates below.\n\n`);
+    if (result.selection?.hasMore) text(session.locale === "zh"
+      ? `当前优先展示 ${result.products.length} 款相关候选，不是全部匹配产品，也不代表已确认适用。请补充用途或关键参数以缩小范围${result.selection.mode === "shortlist" ? "，或输入“列出更多”扩展候选" : ""}。\n\n`
+      : `Showing ${result.products.length} prioritized candidates, not every match or a confirmed suitability recommendation. Add an application or key requirement to narrow the list${result.selection.mode === "shortlist" ? ', or ask to "show more"' : ''}.\n\n`);
     if (!selection.fallback) {
       metrics.modelCalls += 1;
       emit("status", { phase: "explaining" });

@@ -6,6 +6,9 @@ const { embeddingAudit, embeddingVersion } = require("./embeddings");
 const { diagnostic } = require("./trace");
 const { readVectorIndex, scoreVectorIndex } = require("./vector-index");
 
+const cameraCategories = new Set(["systems", "handheld-thermal-cameras", "fixed-thermal-cameras", "gas-imaging-cameras"]);
+const genericFeatures = new Set(["concept:infrared", "term:红外", "term:infrared", "term:thermal", "term:比较", "term:完善", "term:成熟", "term:功能"]);
+
 function cosine(first, second) {
   if (!Array.isArray(first) || !Array.isArray(second) || first.length !== second.length) return 0;
   let dot = 0;
@@ -27,6 +30,7 @@ function modelMatch(item, model, direct = false) {
 function eligible(item, conditions) {
   if (item.type !== "product") return true;
   if (conditions.blocked) return false;
+  if (conditions.cameraOnly && !cameraCategories.has(item.card.category)) return false;
   const facts = item.evidence?.facts || {};
   const gasRequired = conditions.matched.some((condition) => condition.kind === "gas");
   if (!conditions.matched.every((condition) => condition.kind === "gas"
@@ -60,12 +64,14 @@ async function searchPublicContent({ pool, config, provider, input, message, pre
   const { query, conditions, intent } = resolveSearch({ input, message, previousQuery, previousConditions, items });
   const candidates = items.filter((item) => (input.type === "all" || item.type === input.type) && eligible(item, conditions));
   const queryFeatures = normalizeVector(features(query));
+  const specificFeatures = Object.keys(queryFeatures).filter((key) => !genericFeatures.has(key) && !/^term:[\u4e00-\u9fff]$/.test(key));
   const keyword = candidates.map((item) => {
     const itemFeatures = normalizeVector(features(item.text));
     const score = Object.entries(queryFeatures).reduce((total, [key, value]) => total + value * (itemFeatures[key] || 0), 0);
     const exact = item.type === "product" && (conditions.models.some((model) => modelMatch(item, model, true)) || conditions.series.length);
     const mentioned = item.type === "product" && (conditions.models.length || conditions.categories.length);
-    return { key: item.key, score: Math.max(score, exact ? 0.3 : mentioned ? 0.1 : 0) };
+    const meaningful = exact || mentioned || !specificFeatures.length || specificFeatures.some((key) => itemFeatures[key]);
+    return { key: item.key, score: meaningful ? Math.max(score, exact ? 0.3 : mentioned ? 0.1 : 0) : 0 };
   }).filter((entry) => entry.score > 0.015).sort((left, right) => right.score - left.score);
   let dense = [];
   let reason = config.embeddingModel ? null : "embedding_not_configured";
@@ -124,7 +130,12 @@ async function searchPublicContent({ pool, config, provider, input, message, pre
     embedding.reason = "no_eligible_content";
   }
   const ranked = fuse(keyword, dense).map((key) => candidates.find((item) => item.key === key));
-  const products = ranked.filter((item) => item.type === "product").slice(0, 20).map((item) => ({
+  const expanded = /全部|所有|完整列表|更多|\b(?:all|more|full list)\b/i.test(message);
+  const productLimit = expanded ? 20 : 6;
+  const rankedProducts = ranked.filter((item) => item.type === "product");
+  const selection = { mode: expanded ? "expanded" : "shortlist", limit: productLimit, totalProducts: rankedProducts.length,
+    returnedProducts: Math.min(rankedProducts.length, productLimit), hasMore: rankedProducts.length > productLimit };
+  const products = rankedProducts.slice(0, productLimit).map((item) => ({
     ...item.card,
     matchReasons: [
       ...conditions.matched.map((condition) => `${item.evidence ? locale === "zh" ? "审核资料记录" : "Reviewed evidence" : locale === "zh" ? "公开产品资料" : "Public product content"}: ${condition.key}`),
@@ -147,15 +158,16 @@ async function searchPublicContent({ pool, config, provider, input, message, pre
   embedding.topMatches = dense.slice(0, 20).map((entry, index) => ({ key: entry.key, type: itemsByKey.get(entry.key).type,
     score: Number(entry.score.toFixed(6)), rank: index + 1, keywordMatch: keywordKeys.has(entry.key), returned: returnedKeys.has(entry.key) }));
   onEmbedding?.(embedding);
-  return { status: products.length || news.length ? "matches" : "no_matches", query, constraints: conditions, products, news,
+  return { status: products.length || news.length ? "matches" : "no_matches", query, constraints: conditions, products, news, selection,
     clarification: null, message: "", retrieval: {
       mode: config.embeddingModel && !["embedding_not_configured", "index_missing_or_stale", "embedding_unavailable", "index_unavailable"].includes(reason) && candidates.length ? "hybrid" : "keyword-only",
       degraded: Boolean(reason || newsUnavailable), reason, newsUnavailable, embedding,
       constraintsUnverified: conditions.blocked || Boolean(conditions.cooling.length),
       intent: { ...intent, proposedQuery: redact(input.query), effectiveQuery: redact(query) },
-      filters: conditions,
+      filters: conditions, selection,
       counts: { publishedProducts: items.filter((item) => item.type === "product").length,
-        eligibleProducts: candidates.filter((item) => item.type === "product").length, keywordMatches: keyword.length, vectorMatches: dense.length, returnedProducts: products.length },
+        eligibleProducts: candidates.filter((item) => item.type === "product").length, keywordMatches: keyword.length, vectorMatches: dense.length,
+        rankedProducts: rankedProducts.length, returnedProducts: products.length },
     } };
 }
 

@@ -22,6 +22,7 @@ const SEARCH_TOOL = {
 
 function validateCall(call) {
   if (!call || call.function?.name !== SEARCH_TOOL.function.name || typeof call.id !== "string") throw failure("INVALID_TOOL_CALL", 502);
+  if (typeof call.function.arguments !== "string" || call.function.arguments.length > 4096) throw failure("INVALID_TOOL_ARGUMENTS", 502);
   let input;
   try { input = JSON.parse(call.function.arguments); } catch { throw failure("INVALID_TOOL_ARGUMENTS", 502); }
   if (!input || Array.isArray(input) || Object.keys(input).some((key) => !["query", "type", "intent", "title"].includes(key))
@@ -42,7 +43,7 @@ function createProvider(config, client) {
     },
   });
 
-  async function streamed(request, signal, mark) {
+  async function completion(request, signal, mark) {
     const started = Date.now();
     const pending = sdk.chat.completions.create(request, { signal });
     if (!pending.withResponse) return pending;
@@ -69,39 +70,30 @@ Keep unsupported or ambiguous requirements intact, do not guess a gas or product
         { role: "assistant", content: JSON.stringify({ query: turn.result.query, constraints: turn.result.constraints, status: turn.result.status, clarification: turn.result.clarification }) },
       ]), { role: "user", content: message }];
       const started = Date.now();
-      const stream = await streamed({ model: config.model, messages, tools: [SEARCH_TOOL],
+      const response = await completion({ model: config.model, messages, tools: [SEARCH_TOOL],
         tool_choice: { type: "function", function: { name: SEARCH_TOOL.function.name } },
-        parallel_tool_calls: false, stream: true, stream_options: { include_usage: true }, max_tokens: 700,
+        parallel_tool_calls: false, stream: false, max_tokens: 700,
       }, signal, mark);
-      const call = { id: "", type: "function", function: { name: "", arguments: "" } };
-      let finished = false;
-      let chunks = 0;
-      for await (const chunk of stream) {
-        if (chunks++ === 0) mark({ firstChunkMs: Date.now() - started });
-        if (chunk.usage) usage(chunk.usage);
-        for (const part of chunk.choices?.[0]?.delta?.tool_calls || []) {
-          if (part.index !== 0) throw failure("TOOL_BUDGET_EXCEEDED", 502);
-          if (part.id) call.id = part.id;
-          call.function.name += part.function?.name || "";
-          call.function.arguments += part.function?.arguments || "";
-          if (call.function.arguments.length > 4096) throw failure("INVALID_TOOL_ARGUMENTS", 502);
-        }
-        if (chunk.choices?.[0]?.finish_reason === "tool_calls") finished = true;
-      }
-      mark({ chunks, argumentChars: call.function.arguments.length });
-      if (!finished) throw failure("INCOMPLETE_MODEL_RESPONSE", 502);
+      if (response.usage) usage(response.usage);
+      const choice = response.choices?.[0];
+      const calls = choice?.message?.tool_calls || [];
+      mark({ responseMs: Date.now() - started, argumentChars: calls[0]?.function?.arguments?.length || 0 });
+      if (calls.length > 1) throw failure("TOOL_BUDGET_EXCEEDED", 502);
+      if (choice?.finish_reason !== "tool_calls") throw failure("INCOMPLETE_MODEL_RESPONSE", 502);
+      const call = calls[0];
       return { input: validateCall(call), call, messages };
     },
 
     async explain(selection, result, signal, emit, usage, mark = () => {}) {
       const evidence = {
         query: result.query,
+        selection: result.selection,
         products: result.products.map((product) => ({ id: product.id, name: product.name, category: product.categoryName,
           reasons: product.matchReasons, facts: product.facts, caveat: product.caveat })),
         news: result.news.map((item) => ({ id: item.id, title: item.title, description: item.description })),
       };
       const started = Date.now();
-      const stream = await streamed({ model: config.model, stream: true,
+      const stream = await completion({ model: config.model, stream: true,
         stream_options: { include_usage: true }, max_tokens: 450,
         messages: [
           ...selection.messages,

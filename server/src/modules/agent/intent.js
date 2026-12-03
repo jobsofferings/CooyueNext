@@ -4,6 +4,10 @@ function literalPattern(value, suffix = "(?![a-z0-9])") {
   return new RegExp(`(?<![a-z0-9])${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${suffix}`, "i");
 }
 
+function mentionsComponent(text) {
+  return /板子|板卡|电路板|镜头|机芯|模组|模块|配件|附件|组件|\b(?:boards?|lenses?|cores?|modules?|accessor(?:y|ies)|components?)\b/i.test(text);
+}
+
 function hardConditions(query, items = []) {
   const text = String(query || "").normalize("NFKC");
   const intent = analyzeQuery(text);
@@ -19,7 +23,9 @@ function hardConditions(query, items = []) {
   const unsafe = /排除|不要|不需要|不包括|低于|高于|以内|以上|以下|至少|至多|同一配置|同时检测|防爆|认证|\bcertified\b|\bwithout\b|\bexcluding\b|\bunder\b|\bover\b|\bnot\b|[<>≤≥]/i.test(withoutResolutions);
   const ambiguous = Boolean(intent.clarification) || /(?:气体|目标).*\?|\bunknown gas\b/.test(text);
   return { matched: intent.matched.map(({ key, kind }) => ({ key, kind })), resolutions: intent.resolutions, cooling: intent.cooling,
-    models, series, categories, ambiguous, restricted: unknownGas || unsafe, blocked: unknownGas || unsafe || ambiguous };
+    models, series, categories, cameraOnly: !models.length && !series.length && !mentionsComponent(text)
+      && /摄像头|摄像机|热像仪|热成像相机|\b(?:infrared|thermal|gas imaging) cameras?\b/i.test(text),
+    ambiguous, restricted: unknownGas || unsafe, blocked: unknownGas || unsafe || ambiguous };
 }
 
 function currentRequest(message) {
@@ -34,7 +40,7 @@ function interpret(message, previousQuery, requestedIntent, items = []) {
   const previous = { ...hardConditions(""), ...(typeof previousQuery === "object" && previousQuery ? previousQuery : hardConditions(previousQuery, items)) };
   const replaces = /换成|换为|改成|改为|改用|instead|change|switch|rather than/i.test(text);
   const resolvesGas = previous.ambiguous && current.matched.some((condition) => condition.kind === "gas");
-  const followup = /这些|上述|其中|它们|这款|那款|这几个|同样|仍然|还是|只要|只看|筛选|继续|再加|其他候选|条件不变|\b(?:these|those|them|only|still|also|among|other candidates)\b/i.test(text);
+  const followup = /这些|上述|其中|它们|这款|那款|这几个|同样|仍然|还是|只要|只看|筛选|继续|再加|其他候选|更多|条件不变|\b(?:these|those|them|only|still|also|among|other candidates|more)\b/i.test(text);
   const withinResults = /(?:这些|上述|它们|这几个)(?:产品|候选)?(?:中|里|里面)|其中|条件不变|\bamong\b/i.test(text);
   const namedTarget = current.models.length || current.series.length || current.categories.length;
   const application = current.matched.some((condition) => condition.kind === "gas") && /巡检|检测|监测|设备|相机|\b(?:inspection|detection|monitoring|devices?|cameras?)\b/i.test(text);
@@ -57,6 +63,7 @@ function interpret(message, previousQuery, requestedIntent, items = []) {
   const restricted = current.restricted || (inherit && previous.restricted);
   const conditions = { matched, resolutions: retain("resolutions"), cooling: retain("cooling"),
     models: current.series.length ? [] : retain("models"), series: current.models.length ? [] : retain("series"), categories: retain("categories"),
+    cameraOnly: current.cameraOnly || Boolean(inherit && previous.cameraOnly && !namedTarget && !mentionsComponent(text)),
     ambiguous, restricted, blocked: ambiguous || restricted || (inherit && previous.blocked && !resolvesGas) };
   return { text, current, conditions, mode, reason, replaces, resolvesGas };
 }
@@ -72,7 +79,7 @@ function resolveSearch({ input, message, previousQuery, previousConditions, item
   const ungrounded = planned.matched.some((condition) => !conditions.matched.some((active) => active.key === condition.key && active.kind === condition.kind))
     || ["models", "series", "categories", "cooling"].some((field) => planned[field].some((value) => !conditions[field].includes(value)))
     || planned.resolutions.some((value) => !conditions.resolutions.some((active) => active.width === value.width && active.height === value.height && active.operator === value.operator))
-    || (planned.blocked && !conditions.blocked);
+    || (planned.blocked && !conditions.blocked) || (planned.cameraOnly && !conditions.cameraOnly);
   const queryRepaired = ungrounded || decision.text !== message.trim();
   const inheritedText = decision.mode === "refine" && !decision.replaces && !decision.resolvesGas && typeof previousQuery === "string" ? previousQuery : "";
   const baseQuery = [queryRepaired ? decision.text : input.query, inheritedText].filter(Boolean).join(" ");

@@ -87,6 +87,15 @@ function createRouters(dependencies = {}) {
     res.json({ ok: true, data: { id: session.id, locale: session.locale, contextId: session.context_id, history, contexts: publicContexts(session), revision: session.context_revision, expiresAt: session.expires_at, clarificationCount: session.clarification_count } });
   }));
 
+  publicRouter.delete("/sessions/:id/contexts/:contextId", rateLimit({ windowMs: 60000, limit: 20, standardHeaders: true, legacyHeaders: false,
+    message: { ok: false, error: "CONTEXT_RATE_LIMIT" } }), safe(async (req, res) => {
+    if (!UUID.test(req.params.id) || !UUID.test(req.params.contextId)
+      || (req.body && (Array.isArray(req.body) || Object.keys(req.body).length))) throw failure("INVALID_CONTEXT");
+    const identity = visitor(req, res, req.agentConfig);
+    const session = await storeOf(await resolvePool()).deleteContext(req.params.id, identity.hash, req.params.contextId);
+    res.json({ ok: true, data: { id: session.id, contextId: session.context_id, contexts: publicContexts(session), revision: session.context_revision } });
+  }));
+
   publicRouter.post("/sessions/:id/messages", safe(async (req, res) => {
     if (!UUID.test(req.params.id)) throw failure("SESSION_NOT_FOUND", 404);
     const input = messageInput(req.body);

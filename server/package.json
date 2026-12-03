@@ -8,6 +8,8 @@
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
     "sync:infrared-products": "node scripts/sync-infrared-products.js",
+    "sync:thermtec": "node scripts/sync-thermtec-products.js",
+    "test:thermtec": "node --test tests/thermtec-import.test.js",
     "knowledge:inspect": "node scripts/knowledge.js inspect",
     "knowledge:migrate": "node scripts/knowledge.js migrate",
     "knowledge:vector-migrate": "node scripts/knowledge.js vector-migrate",

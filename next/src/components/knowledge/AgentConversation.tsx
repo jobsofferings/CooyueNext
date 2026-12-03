@@ -65,8 +65,8 @@ function ChatInput() {
   </div>
 }
 
-export default function AgentConversation({ locale, sessionId, contextId, history, initialQuery = '', visible, onContexts, onActivity, onStart }: {
-  locale: Locale; sessionId: string; contextId: string; history: AgentTurn[]; initialQuery?: string; visible: boolean
+export default function AgentConversation({ locale, sessionId, contextId, history, initialQuery = '', visible, disabled = false, onContexts, onActivity, onStart }: {
+  locale: Locale; sessionId: string; contextId: string; history: AgentTurn[]; initialQuery?: string; visible: boolean; disabled?: boolean
   onContexts: (contexts: AgentContext[], revision?: number) => void
   onActivity: (contextId: string, busy: boolean) => void
   onStart: (contextId: string, message: string) => void
@@ -117,7 +117,7 @@ export default function AgentConversation({ locale, sessionId, contextId, histor
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (busy || actionBusy || controller.current || !input.trim() || !sessionId || !contextId) return
+    if (disabled || busy || actionBusy || controller.current || !input.trim() || !sessionId || !contextId) return
     const message = input.trim()
     const requestId = createAgentRequestId()
     const assistantId = `${requestId}-assistant`
@@ -166,7 +166,7 @@ export default function AgentConversation({ locale, sessionId, contextId, histor
     }
   }
 
-  const state: ChatState = { locale, contextId, visible, entries, busy, activeId, phase, elapsed, input, ready: true, error, disabled: actionBusy,
+  const state: ChatState = { locale, contextId, visible, entries, busy, activeId, phase, elapsed, input, ready: true, error, disabled: disabled || actionBusy,
     onInput: setInput, onSubmit: submit, onRetry: () => setError(''), onActionBusy: setActionBusy }
   return <ChatContext.Provider value={state}>
     <CopilotChatView className={styles.chat} messages={entries} isRunning={busy} autoScroll="pin-to-bottom" welcomeScreen={false}

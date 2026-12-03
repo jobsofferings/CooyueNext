@@ -15,6 +15,7 @@ export default function AgentSearch({ locale, initialQuery = '' }: { locale: Loc
   const [panes, setPanes] = useState<Record<string, { history: AgentTurn[]; query?: string; visited?: boolean }>>({})
   const [activity, setActivity] = useState<Record<string, boolean>>({})
   const [creating, setCreating] = useState(false)
+  const [deleting, setDeleting] = useState('')
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const [fullscreen, setFullscreen] = useState(false)
@@ -27,6 +28,7 @@ export default function AgentSearch({ locale, initialQuery = '' }: { locale: Loc
   const pendingActivation = useRef('')
   const activation = useRef<Promise<void> | null>(null)
   const creatingRef = useRef(false)
+  const deletingRef = useRef('')
   const selection = useRef(0)
   const query = useRef(initialQuery)
   query.current = initialQuery
@@ -96,7 +98,8 @@ export default function AgentSearch({ locale, initialQuery = '' }: { locale: Loc
     const abort = new AbortController()
     lifecycle.current = abort
     const timeout = window.setTimeout(() => abort.abort(), 15000)
-    active.current = ''; running.current = {}; revision.current = -1; pendingActivation.current = ''; activation.current = null; creatingRef.current = false
+    active.current = ''; running.current = {}; revision.current = -1; pendingActivation.current = ''; activation.current = null; creatingRef.current = false; deletingRef.current = ''
+    setDeleting('')
     setSessionId(''); setContextId(''); setContexts([]); setPanes({}); setActivity({}); setError(''); setCreating(false)
     agentRequest<{ id: string }>('sessions', { locale }, abort.signal).then(async (session) => {
       const previous = await agentRequest<AgentSession>(`sessions/${session.id}`, undefined, abort.signal)
@@ -120,7 +123,7 @@ export default function AgentSearch({ locale, initialQuery = '' }: { locale: Loc
     const abort = new AbortController()
     const signal = AbortSignal.any([abort.signal, lifecycle.current.signal, AbortSignal.timeout(15000)])
     agentRequest<AgentSession>(`sessions/${sessionId}`, undefined, signal).then((snapshot) => {
-      if (signal.aborted) return
+      if (signal.aborted || (snapshot.revision !== undefined && snapshot.revision < revision.current)) return
       onContexts(snapshot.contexts, snapshot.revision)
       setPanes((previous) => ({ ...Object.fromEntries(snapshot.contexts.map((context) => [context.id,
         { history: snapshot.history.filter((turn) => turn.contextId === context.id), visited: context.id === active.current }])), ...previous }))
@@ -150,7 +153,7 @@ export default function AgentSearch({ locale, initialQuery = '' }: { locale: Loc
   }
 
   function switchContext(target: string) {
-    if (!sessionId || target === active.current) return
+    if (!sessionId || deletingRef.current || target === active.current) return
     selection.current += 1
     const leaving = active.current
     active.current = target; setContextId(target); setError('')
@@ -159,7 +162,7 @@ export default function AgentSearch({ locale, initialQuery = '' }: { locale: Loc
   }
 
   async function newContext() {
-    if (!sessionId || creatingRef.current || !lifecycle.current) return
+    if (!sessionId || creatingRef.current || deletingRef.current || !lifecycle.current) return
     creatingRef.current = true; setCreating(true); setError('')
     const leaving = active.current
     setPanes((previous) => previous[leaving] ? { ...previous, [leaving]: { ...previous[leaving], visited: true } } : previous)
@@ -179,13 +182,48 @@ export default function AgentSearch({ locale, initialQuery = '' }: { locale: Loc
     }
   }
 
+  async function deleteContext(target: string) {
+    const context = contexts.find((entry) => entry.id === target)
+    if (!sessionId || !context || creatingRef.current || deletingRef.current || running.current[target] || context.running || !lifecycle.current) return
+    if (!window.confirm(chinese ? `删除“${context.title}”的全部对话？删除后无法恢复。后台运行审计和用量记录仍按保留策略保存。`
+      : `Delete all messages in "${context.title}"? This cannot be undone. Operational audit and usage records remain subject to retention.`)) return
+    const lifetime = lifecycle.current
+    deletingRef.current = target; setDeleting(target); setError('')
+    try {
+      await activation.current
+      if (lifetime.signal.aborted) return
+      const next = await agentRequest<Pick<AgentSession, 'id' | 'contextId' | 'contexts' | 'revision'>>(
+        `sessions/${sessionId}/contexts/${target}`, undefined, AbortSignal.any([lifetime.signal, AbortSignal.timeout(15000)]), 'DELETE')
+      if (lifetime.signal.aborted) return
+      if (active.current === target) { active.current = next.contextId; setContextId(next.contextId) }
+      delete running.current[target]
+      setActivity((previous) => Object.fromEntries(Object.entries(previous).filter(([id]) => id !== target)))
+      onContexts(next.contexts, next.revision)
+      setPanes((previous) => {
+        const retained = Object.fromEntries(Object.entries(previous).filter(([id]) => id !== target))
+        if (!retained[active.current] && !next.contexts.find((entry) => entry.id === active.current)?.turnCount) {
+          retained[active.current] = { history: [], visited: true }
+        } else if (retained[active.current]) retained[active.current] = { ...retained[active.current], visited: true }
+        return retained
+      })
+      remember(active.current)
+    } catch (failure) {
+      if (!lifetime.signal.aborted) setError((failure as { code?: string }).code === 'CONTEXT_BUSY'
+        ? chinese ? '该会话仍在处理，请完成后再删除。' : 'This conversation is still running. Delete it after it finishes.'
+        : chinese ? '未能确认删除结果，请刷新历史后重试。' : 'Unable to confirm deletion. Refresh the history before retrying.')
+    } finally {
+      if (lifecycle.current === lifetime) { deletingRef.current = ''; setDeleting('') }
+    }
+  }
+
   const fullscreenLabel = fullscreen ? chinese ? '退出全屏' : 'Exit fullscreen' : chinese ? '全屏聊天' : 'Fullscreen chat'
 
   return <section ref={panelRef} className={`${styles.panel} ${fullscreen ? styles.panelFullscreen : ''}`} data-agent-search data-fullscreen={fullscreen} aria-label={chinese ? '选型助手' : 'Product selection assistant'}>
     {error && <div className={styles.connectionError} role="alert">{error}{!sessionId && <button type="button" onClick={() => setRetry((value) => value + 1)}>{chinese ? '重新连接' : 'Reconnect'}</button>}</div>}
     <div className={styles.workspace}>
-      <AgentHistory locale={locale} contexts={contexts} activity={activity} activeId={contextId} disabled={!sessionId} onSelect={switchContext}
-        creating={creating} newContextDisabled={!sessionId || creating || !contexts.find((context) => context.id === contextId)?.turnCount} onNewContext={() => void newContext()} />
+      <AgentHistory locale={locale} contexts={contexts} activity={activity} activeId={contextId} disabled={!sessionId || Boolean(deleting)} onSelect={switchContext}
+        creating={creating} newContextDisabled={!sessionId || creating || Boolean(deleting) || !contexts.find((context) => context.id === contextId)?.turnCount} onNewContext={() => void newContext()}
+        deletingId={deleting} onDelete={(id) => void deleteContext(id)} />
       <div className={styles.conversations}>
         <button ref={fullscreenButton} type="button" className={styles.fullscreenToggle} onClick={() => setFullscreen((previous) => !previous)}
           aria-label={fullscreenLabel} title={fullscreenLabel} aria-pressed={fullscreen}>
@@ -196,7 +234,7 @@ export default function AgentSearch({ locale, initialQuery = '' }: { locale: Loc
         {(!sessionId || !cached) && <p className={styles.connecting} role="status">{chinese ? '正在连接助手…' : 'Connecting…'}</p>}
         {Object.entries(panes).filter(([id, pane]) => id === contextId || pane.visited).map(([id, pane]) => <div key={`${sessionId}-${id}`} hidden={id !== contextId} data-agent-context={id} data-agent-active={id === contextId}>
           <AgentConversation locale={locale} sessionId={sessionId} contextId={id} history={pane.history} initialQuery={pane.query}
-            visible={id === contextId} onContexts={onContexts} onActivity={onActivity} onStart={onStart} />
+            visible={id === contextId} disabled={deleting === id} onContexts={onContexts} onActivity={onActivity} onStart={onStart} />
         </div>)}
       </div>
     </div>
