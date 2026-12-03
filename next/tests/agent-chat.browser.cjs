@@ -344,7 +344,7 @@ async function verify(browser, mobile) {
   assert.equal(await form.locator('input[type="checkbox"]').isChecked(), false)
   await form.locator('input[type="checkbox"]').check()
   await confirm.click()
-  await form.getByRole('status').filter({ hasText: '发送成功' }).waitFor()
+  await form.getByRole('status').filter({ hasText: '邮件服务已接受发送请求' }).waitFor()
   await positioned('[data-inquiry-form] [role="status"]')
   assert.equal(calls.filter((call) => call.path.endsWith('/confirm')).length, 1)
   assert.deepEqual(calls.filter((call) => call.path === 'inquiries/draft').at(-1).body.productSlugs, ['pv400', 'g306', 'gf77'])

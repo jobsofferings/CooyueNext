@@ -80,7 +80,7 @@ export default function ProductInquiry({ locale, query, products, disabled, stal
     <p className={styles.actionHint}>{chinese ? '仅在您预览、填写联系方式并确认后发送邮件，助手不会自动提交。' : 'Email is sent only after you preview it, provide contact details and confirm. The assistant never submits automatically.'}</p>
     <ul className={styles.inquiryProducts}>{products.map((product) => <li key={product.slug}>{product.name}</li>)}</ul>
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    {submitted ? <p ref={successElement} tabIndex={-1} role="status" className={styles.success}>{chinese ? '询盘邮件发送成功，请静待工作人员与您联系。' : 'Your inquiry email was sent. Our team will contact you.'}</p> : <>
+    {submitted ? <p ref={successElement} tabIndex={-1} role="status" className={styles.success}>{chinese ? '询盘邮件已提交，邮件服务已接受发送请求。若工作人员未及时联系，请检查垃圾邮件或联系我们。' : 'The inquiry email was accepted by the mail service. If our team does not follow up, check spam or contact us.'}</p> : <>
       <form className={styles.inquiryForm} onSubmit={preview}>
         <label htmlFor={`${prefix}-query`}>{chinese ? '本轮需求' : 'Requirements from this turn'}</label><p id={`${prefix}-query`}>{query}</p>
         <label htmlFor={`${prefix}-requirements`}>{chinese ? '补充需求与待确认问题' : 'Additional requirements and questions'}</label>

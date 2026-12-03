@@ -17,6 +17,8 @@ const payload = {
 const deliveryInfo = {
   messageId: "test-message-id",
   envelope: { to: ["recipient@example.com"] },
+  accepted: ["recipient@example.com"],
+  rejected: [],
 };
 let originalContactEnv;
 
@@ -130,8 +132,36 @@ test("QQ success returns immediately without creating a Gmail transport", async 
   assert.equal(attempts[0].message.replyTo, payload.email);
   assert.equal(attempts[0].message.subject, "【Cooyue Contact】Test Visitor");
   assert.match(attempts[0].message.text, /Contact message for SMTP fallback testing\./);
-  assert.deepEqual(result, { ...deliveryInfo, recipientEmail: "recipient@example.com" });
+  assert.deepEqual(result, {
+    messageId: deliveryInfo.messageId,
+    envelope: deliveryInfo.envelope,
+    recipientEmail: "recipient@example.com",
+  });
   assert.equal(console.warn.mock.callCount(), 0);
+});
+
+test("the configured inquiry recipient is used as SMTP to, not the visitor reply-to", async (testContext) => {
+  process.env.CONTACT_RECIPIENT_EMAIL = "isayiyaa1@gmail.com";
+  const attempts = mockTransports(testContext, [
+    { ...deliveryInfo, envelope: { to: ["isayiyaa1@gmail.com"] }, accepted: ["isayiyaa1@gmail.com"] },
+  ]);
+
+  const result = await sendContactEmail(payload);
+
+  assert.equal(attempts[0].message.to, "isayiyaa1@gmail.com");
+  assert.equal(attempts[0].message.replyTo, payload.email);
+  assert.equal(result.recipientEmail, "isayiyaa1@gmail.com");
+});
+
+test("SMTP resolution without acceptance of the configured recipient is a failure", async (testContext) => {
+  delete process.env.CONTACT_QQ_SMTP_USER;
+  delete process.env.CONTACT_QQ_SMTP_PASS;
+  const attempts = mockTransports(testContext, [
+    { ...deliveryInfo, accepted: ["someone-else@example.com"] },
+  ]);
+
+  await assert.rejects(sendContactEmail(payload), { code: "EENVELOPE" });
+  assert.equal(attempts.length, 1);
 });
 
 for (const code of ["ETIMEDOUT", "EAUTH", "ECONNECTION", "EENVELOPE", "EMESSAGE"]) {
@@ -231,14 +261,14 @@ test("legacy Gmail sender inference and default recipient are preserved", () => 
   process.env.CONTACT_SMTP_PASS = gmailAuthorization;
   let config = getContactMailConfig();
   assert.equal(config.enabled, true);
-  assert.equal(config.recipientEmail, "a2821740092@gmail.com");
+  assert.equal(config.recipientEmail, "isayiyaa1@gmail.com");
   assert.equal(config.transports[0].smtpUser, config.recipientEmail);
   assert.equal(config.transports[0].smtpHost, "smtp.gmail.com");
 
   process.env.CONTACT_FROM_EMAIL = "legacy@gmail.com";
   config = getContactMailConfig();
   assert.equal(config.transports[0].smtpUser, "legacy@gmail.com");
-  assert.equal(config.recipientEmail, "a2821740092@gmail.com");
+  assert.equal(config.recipientEmail, "isayiyaa1@gmail.com");
 });
 
 test("both transports retain the configured connection timeouts", async (testContext) => {
