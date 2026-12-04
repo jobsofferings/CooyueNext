@@ -7,9 +7,14 @@ import { getCompanyContent, featuredProductSlugs } from '@/content/company'
 import { Locale } from '@/i18n-config'
 import { siteConfig } from '@/config/site.config'
 import { getSeoByPath, extractSeoMeta } from '@/lib/seo-api'
+import { getProductBySlug, toProductDetail } from '@/lib/products-api'
 
-export default function Home({ params: { lang } }: { params: { lang: Locale } }) {
+export default async function Home({ params: { lang } }: { params: { lang: Locale } }) {
   const copy = getCompanyContent(lang)
+  const featuredProducts = await Promise.all(featuredProductSlugs.map(async (slug) => {
+    const record = await getProductBySlug(lang, slug)
+    return record ? toProductDetail(record) : null
+  }))
 
   return (
     <main className="company-home">
@@ -95,7 +100,11 @@ export default function Home({ params: { lang } }: { params: { lang: Locale } })
                 <article className="project-two__single">
                   <div className="project-two__img-box">
                     <div className="project-two__img">
-                      <img src={`/assets/images/project/project-1-${index + 1}.jpg`} alt={product.title} />
+                      {featuredProducts[index]?.hasImage ? (
+                        <img src={featuredProducts[index]!.image} alt={product.title} loading="lazy" width={600} height={400} />
+                      ) : (
+                        <div className="project-two__image-pending">{lang === 'zh' ? '暂无产品图' : 'Product image unavailable'}</div>
+                      )}
                     </div>
                   </div>
                   <div className="project-two__title-box">

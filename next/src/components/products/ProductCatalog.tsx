@@ -3,21 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import type { Locale } from '@/i18n-config'
-
-interface ProductListCard {
-  id: string
-  model: string
-  subtitle: string
-  description: string
-  specs: string[]
-}
-
-interface ProductFamilySection {
-  id: string
-  name: string
-  lead: string
-  products: ProductListCard[]
-}
+import type { ProductFamilySection } from '@/lib/products-api'
 
 interface ProductCatalogProps {
   sections: ProductFamilySection[]
@@ -69,6 +55,19 @@ export default function ProductCatalog({
                 <span className="fa fa-angle-right"></span>
               </Link>
             </div>
+
+            {section.children.length > 0 && (
+              <ul className="products-catalog__categories list-unstyled">
+                {section.children.map((child) => (
+                  <li key={child.id}><Link href={`/${lang}/products#${child.id}`}>{child.name}</Link></li>
+                ))}
+              </ul>
+            )}
+            {section.products.length === 0 && section.children.length === 0 && (
+              <p className="products-catalog__empty">
+                {lang === 'zh' ? '该分类暂无公开产品。请联系销售团队确认具体型号和供货情况。' : 'No products are currently listed in this category. Contact our sales team to confirm models and availability.'}
+              </p>
+            )}
 
             <div id={`${section.id}-products`} className="row products-catalog__grid">
               {visibleProducts.map((product) => (

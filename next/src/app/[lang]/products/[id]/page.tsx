@@ -130,6 +130,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   const companyCopy = getCompanyContent(params.lang)
   const relatedRecords = await getRelatedProducts(params.lang, slug)
   const relatedProducts = relatedRecords.map(toProductDetail)
+  const inquiryHref = `/${params.lang}/contact?product=${encodeURIComponent(product.id)}`
 
   return (
     <>
@@ -174,13 +175,22 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 <p className="product-detail-top__subtitle">{product.subtitle}</p>
                 <p className="product-detail-top__description">{product.description}</p>
                 <p className="product-detail-top__source-note">{companyCopy.productNote}</p>
+                {product.sourceUrl && (
+                  <p className="product-detail-top__source-note">
+                    <a className="product-detail-top__source-link" href={product.sourceUrl} target="_blank" rel="noopener noreferrer">
+                      {params.lang === 'zh' ? '查看来源资料' : 'View source documentation'}
+                      {product.sourceName ? ` · ${product.sourceName}` : ''}
+                      <span className="fa fa-external-link-alt" aria-hidden="true"></span>
+                    </a>
+                  </p>
+                )}
                 <ul className="products-overview__badges list-unstyled">
                   {product.specs.map((spec) => (
                     <li key={spec}>{spec}</li>
                   ))}
                 </ul>
                 <div className="product-detail-top__actions">
-                  <Link href={`/${params.lang}/contact`} className="thm-btn">
+                  <Link href={inquiryHref} className="thm-btn">
                     {copy.inquiryButton}
                   </Link>
                   <a href={`mailto:${siteConfig.contact.email}`} className="product-detail-top__phone">
@@ -324,7 +334,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
               <p className="products-cta__text">{copy.inquiryText}</p>
             </div>
             <div className="products-cta__actions">
-              <Link href={`/${params.lang}/contact`} className="thm-btn">
+              <Link href={inquiryHref} className="thm-btn">
                 {copy.inquiryButton}
               </Link>
               <a href={`tel:${siteConfig.contact.phone}`} className="products-cta__phone">

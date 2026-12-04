@@ -7,11 +7,13 @@ import { getDictionary } from '@/get-dictionary'
 import { i18n, Locale } from '@/i18n-config'
 import { getSeoByPath, extractSeoMeta } from '@/lib/seo-api'
 import { getCompanyContent } from '@/content/company'
+import { getProductBySlug, toProductDetail } from '@/lib/products-api'
 
 type ContactPageSearchParams = {
   name?: string | string[]
   email?: string | string[]
   message?: string | string[]
+  product?: string | string[]
 }
 
 function firstSearchValue(value?: string | string[]) {
@@ -65,12 +67,15 @@ export default async function ContactPage({
   searchParams?: ContactPageSearchParams
 }) {
   const dict = await getDictionary(lang)
-  const pagePath = `/${lang}/contact`
+  const productSlug = firstSearchValue(searchParams?.product)
+  const record = productSlug ? await getProductBySlug(lang, productSlug) : null
+  const product = record ? toProductDetail(record) : null
+  const pagePath = `/${lang}/contact${product ? `?product=${encodeURIComponent(product.id)}` : ''}`
   const copy = getCompanyContent(lang)
   const initialValues = {
     name: firstSearchValue(searchParams?.name),
     email: firstSearchValue(searchParams?.email),
-    message: firstSearchValue(searchParams?.message),
+    message: firstSearchValue(searchParams?.message) || (product ? `${product.model}\n` : ''),
   }
   
   return (
@@ -94,6 +99,7 @@ export default async function ContactPage({
                   submit: dict('Send a Message'),
                 }}
                 initialValues={initialValues}
+                product={product ? { slug: product.id, model: product.model } : undefined}
               />
             </div>
             <div className="col-xl-7 col-lg-6">

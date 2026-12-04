@@ -64,6 +64,7 @@ export interface ProductFamilySection {
   name: string
   lead: string
   products: ProductListCard[]
+  children: Array<{ id: string; name: string }>
 }
 
 export interface ProductDetailView {
@@ -80,6 +81,8 @@ export interface ProductDetailView {
   highlights: string[]
   applications: string[]
   metrics: ProductMetric[]
+  sourceUrl: string | null
+  sourceName: string
 }
 
 const CATEGORY_IMAGE_MAP: Record<string, string> = {
@@ -293,6 +296,20 @@ function getProductImage(record: ProductRecord): string | null {
   if (record.images[0]) {
     return record.images[0]
   }
+  if (record.slug === 'teledyne-flir-oem-boson') {
+    return '/assets/images/products/boson.png'
+  }
+  return null
+}
+
+function getSourceUrl(record: ProductRecord): string | null {
+  for (const value of [asRecord(record.extra).source_url, asRecord(record.specifications).source_url]) {
+    if (typeof value !== 'string') continue
+    try {
+      const url = new URL(value)
+      if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) return url.href
+    } catch {}
+  }
   return null
 }
 
@@ -300,10 +317,7 @@ export function toProductFamilySections(
   categories: ProductCategoryRecord[],
   products: ProductRecord[]
 ): ProductFamilySection[] {
-  const productCategorySlugs = new Set(products.map((product) => product.category_slug).filter(Boolean))
-
   return categories
-    .filter((category) => productCategorySlugs.has(category.slug))
     .map((category) => {
       const categoryProducts = products
         .filter((product) => product.category_slug === category.slug)
@@ -313,6 +327,7 @@ export function toProductFamilySections(
         id: category.slug,
         name: category.name,
         lead: category.description || '',
+        children: categories.filter((child) => child.parent_slug === category.slug).map((child) => ({ id: child.slug, name: child.name })),
         products: categoryProducts.map((record) => {
           const extra = asRecord(record.extra)
           return {
@@ -331,13 +346,13 @@ export function toProductFamilySections(
         }),
       }
     })
-    .filter((section) => section.products.length > 0)
 }
 
 export function toProductDetail(record: ProductRecord): ProductDetailView {
   const extra = asRecord(record.extra)
   const highlights = asStringArray(extra.highlights)
   const applications = asStringArray(extra.applications)
+  const specifications = asRecord(record.specifications)
 
   return {
     id: record.slug,
@@ -364,6 +379,8 @@ export function toProductDetail(record: ProductRecord): ProductDetailView {
     highlights: highlights.length > 0 ? highlights : getSpecs(record),
     applications: applications.length > 0 ? applications : record.tags.slice(0, 4),
     metrics: getMetrics(record),
+    sourceUrl: getSourceUrl(record),
+    sourceName: [extra.source_name, specifications.source_name, specifications.source_type].find((value): value is string => typeof value === 'string' && Boolean(value.trim())) || '',
   }
 }
 

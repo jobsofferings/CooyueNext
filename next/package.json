@@ -10,6 +10,7 @@
     "test:rendering": "node --test tests/rendering-data.test.cjs",
     "test:agent": "node --test tests/agent-*.test.cjs",
     "test:layout:browser": "node tests/company-layout.browser.cjs",
+    "test:website:browser": "node tests/website-regressions.browser.cjs",
     "test:agent:browser": "node tests/agent-chat.browser.cjs"
   },
   "dependencies": {

@@ -17,7 +17,7 @@ function loadModule(filename, fetcher, mocks = {}) {
       return dependencies[name]
     },
     fetch: fetcher, process: { env: { SEO_API_URL: 'http://fixture.invalid' } },
-    console: { warn: () => {} }, AbortController, AbortSignal, setTimeout, clearTimeout,
+    console: { warn: () => {} }, AbortController, AbortSignal, URL, setTimeout, clearTimeout,
   })
   return module.exports
 }
@@ -29,6 +29,45 @@ const categories = [
   { slug: 'hidden-child', parent_slug: 'hidden', locale: 'zh', visibility: 'published' },
 ]
 const product = { slug: 'example', locale: 'zh', category_slug: 'cores', visibility: 'published' }
+
+const completeProduct = {
+  ...product, name: 'Example', short_description: '', description: '', images: [], tags: [],
+  specifications: {}, extra: {}, display_order: 0,
+}
+
+test('catalog retains empty categories and parent anchors without duplicating child products', () => {
+  const api = productsApi()
+  const listedCategories = [
+    { slug: 'electronics', name: 'Electronics', parent_slug: null },
+    { slug: 'infrared', name: 'Infrared', parent_slug: null },
+    { slug: 'cores', name: 'Cores', parent_slug: 'infrared' },
+  ]
+  const sections = api.toProductFamilySections(listedCategories, [completeProduct])
+  assert.deepEqual(Array.from(sections, (section) => section.id), ['electronics', 'infrared', 'cores'])
+  assert.equal(sections[0].products.length, 0)
+  assert.equal(sections[1].children[0].id, 'cores')
+  assert.equal(sections[1].products.length, 0)
+  assert.equal(sections[2].products[0].id, 'example')
+})
+
+test('product source links use recorded HTTP sources with a safe fallback', () => {
+  const api = productsApi()
+  const detail = api.toProductDetail({ ...completeProduct, extra: { source_url: 'https://manufacturer.example/manual', source_name: 'Manufacturer manual' } })
+  assert.equal(detail.sourceUrl, 'https://manufacturer.example/manual')
+  assert.equal(detail.sourceName, 'Manufacturer manual')
+  for (const source of ['javascript:alert(1)', 'data:text/html,test', '/relative', 'https://user:pass@example.com']) {
+    assert.equal(api.toProductDetail({ ...completeProduct, extra: { source_url: source } }).sourceUrl, null)
+    assert.equal(api.toProductDetail({ ...completeProduct, extra: { source_url: source }, specifications: { source_url: 'https://manufacturer.example/spec' } }).sourceUrl, 'https://manufacturer.example/spec')
+  }
+})
+
+test('featured product images prefer catalog assets and use the Boson-specific fallback only for Boson', () => {
+  const api = productsApi()
+  assert.equal(api.toProductDetail({ ...completeProduct, images: ['/actual-product.png'] }).image, '/actual-product.png')
+  assert.equal(api.toProductDetail({ ...completeProduct, slug: 'teledyne-flir-oem-boson' }).image, '/assets/images/products/boson.png')
+  assert.equal(api.toProductDetail({ ...completeProduct, slug: 'teledyne-flir-oem-boson' }).hasImage, true)
+  assert.equal(api.toProductDetail(completeProduct).hasImage, false)
+})
 
 function productsApi(record = product, status = 200) {
   return loadModule('products-api.ts', async (url, options) => {

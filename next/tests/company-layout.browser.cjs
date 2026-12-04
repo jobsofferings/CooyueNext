@@ -26,6 +26,10 @@ function contrastRatio(foreground, background) {
 
 async function verifyHome(page, locale, width) {
   await page.goto(`${origin}/${locale}`, { waitUntil: 'networkidle' })
+  for (const image of await page.locator('.project-two__img img').all()) {
+    await image.scrollIntoViewIfNeeded()
+    await image.evaluate((element) => element.decode())
+  }
   const layout = await page.evaluate(() => {
     const bounds = (element) => {
       const rectangle = element.getBoundingClientRect()

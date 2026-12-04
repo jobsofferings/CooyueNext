@@ -1697,6 +1697,57 @@ button.mobile-nav__close {
   line-height: 1.7;
 }
 
+.contact-page__product a {
+  text-decoration: underline;
+}
+
+.contact-page__message-count,
+.contact-page__draft-note {
+  color: #475467;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.contact-page__message-count {
+  text-align: right;
+}
+
+.contact-page__message-limit {
+  color: #b42318;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.contact-page__draft-note {
+  margin-top: 12px;
+}
+
+.product-detail-top__source-link {
+  color: #175cd3;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.product-detail-top__source-link span {
+  margin-left: 8px;
+}
+
+.products-catalog__categories,
+.guide-not-found__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.products-catalog__categories a {
+  display: block;
+  padding: 10px 16px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  color: #175cd3;
+}
+
 .company-content__legal {
   margin: 24px 0;
   font-weight: 600;
@@ -1851,7 +1902,20 @@ button.mobile-nav__close {
 
 .company-home .project-two__img img {
   display: block;
+  width: 100%;
   height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  padding: 20px;
+  background: #f8fafc;
+}
+
+.company-home .project-two__image-pending {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 2;
+  background: #f8fafc;
+  color: #475467;
 }
 
 .company-home .project-two__title-box {

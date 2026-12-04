@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import LanguageSwitcher from '@/components/LanguageSwitcher'
 import { siteConfig } from '@/config/site.config'
 import { useDictionary } from '@/hooks/useDictionary'
@@ -97,7 +97,7 @@ export default function Header() {
                   </div>
                   <div className="main-menu__right">
                     <div className="main-menu__lang-box">
-                      <LanguageSwitcher />
+                      <Suspense><LanguageSwitcher /></Suspense>
                     </div>
                     <div className="main-menu__search-box">
                       <Link

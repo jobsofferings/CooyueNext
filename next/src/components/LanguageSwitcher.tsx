@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { i18n } from '@/i18n-config'
 import { useDictionary, useLocale } from '@/hooks/useDictionary'
 import type { MouseEvent } from 'react'
@@ -25,8 +25,18 @@ const getLocaleLabel = (locale: string) => {
 
 export default function LanguageSwitcher() {
   const pathName = usePathname()
+  const searchParams = useSearchParams()
+  const query = searchParams.toString()
+  const [hash, setHash] = useState('')
   const currentLocale = useLocale()
   const dict = useDictionary()
+
+  useEffect(() => {
+    const updateHash = () => setHash(window.location.hash)
+    updateHash()
+    window.addEventListener('hashchange', updateHash)
+    return () => window.removeEventListener('hashchange', updateHash)
+  }, [pathName, query])
 
   const closeAllSwitchers = () => {
     document
@@ -82,7 +92,7 @@ export default function LanguageSwitcher() {
     if (!pathName) return `/${locale}`
     const segments = pathName.split('/')
     segments[1] = locale
-    return segments.join('/')
+    return `${segments.join('/')}${query ? `?${query}` : ''}${hash}`
   }
 
   const locales = i18n.locales.map((locale) => ({

@@ -9,7 +9,6 @@ import { i18n, Locale } from '@/i18n-config'
 import {
   getProductCategories,
   getProducts,
-  type ProductCategoryRecord,
   toProductFamilySections,
 } from '@/lib/products-api'
 import { getSeoByPath, extractSeoMeta } from '@/lib/seo-api'
@@ -20,15 +19,6 @@ export const dynamic = 'force-static'
 
 export function generateStaticParams() {
   return i18n.locales.map((lang) => ({ lang }))
-}
-
-const INFRARED_ROOT_CATEGORY = 'infrared-products'
-
-function getCatalogCategories(categories: ProductCategoryRecord[]) {
-  return categories.filter(
-    (category) =>
-      category.slug === INFRARED_ROOT_CATEGORY || category.parent_slug === INFRARED_ROOT_CATEGORY
-  )
 }
 
 const pageCopy: Record<
@@ -157,7 +147,7 @@ export default async function ProductsPage({
   const dict = await getDictionary(lang)
   const copy = pageCopy[lang]
   const [categories, products] = await Promise.all([getProductCategories(lang), getProducts(lang)])
-  const sections = toProductFamilySections(getCatalogCategories(categories), products)
+  const sections = toProductFamilySections(categories, products)
 
   return (
     <>
