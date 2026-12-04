@@ -12,7 +12,7 @@ export default function Home({ params: { lang } }: { params: { lang: Locale } })
   const copy = getCompanyContent(lang)
 
   return (
-    <main>
+    <main className="company-home">
       <PagePlugins page="home" />
       <section className="main-slider">
         <div className="main-slider__carousel owl-carousel owl-theme thm-owl__carousel" data-owl-options='{"loop": true, "items": 1, "navText": ["<span class=\"icon-left-arrow\"></span>","<span class=\"icon-right-arrow\"></span>"], "margin": 0, "dots": false, "nav": true, "animateOut": "slideOutDown", "animateIn": "fadeIn", "active": true, "smartSpeed": 1000, "autoplay": true, "autoplayTimeout": 7000, "autoplayHoverPause": false}'>
@@ -74,9 +74,9 @@ export default function Home({ params: { lang } }: { params: { lang: Locale } })
               <div className="col-xl-4 col-lg-4" key={service.title}>
                 <article className="services-one__single">
                   <div className="services-one__title-box">
-                    <div className="services-one__icon"><span className={`fa ${service.icon}`}></span></div>
+                    <div className="services-one__icon"><span className={`fa ${service.icon}`} aria-hidden="true"></span></div>
                     <h3 className="services-one__title">{service.title}</h3>
-                    <p>{service.text}</p>
+                    <p className="services-one__description">{service.text}</p>
                   </div>
                 </article>
               </div>
@@ -94,12 +94,14 @@ export default function Home({ params: { lang } }: { params: { lang: Locale } })
               <div className="col-xl-4 col-lg-4" key={product.title}>
                 <article className="project-two__single">
                   <div className="project-two__img-box">
-                    <img src={`/assets/images/project/project-1-${index + 1}.jpg`} alt={product.title} />
+                    <div className="project-two__img">
+                      <img src={`/assets/images/project/project-1-${index + 1}.jpg`} alt={product.title} />
+                    </div>
                   </div>
-                  <div className="project-two__content">
+                  <div className="project-two__title-box">
                     <p className="project-two__sub-title">{product.category}</p>
                     <h3 className="project-two__title"><Link href={`/${lang}/products/${featuredProductSlugs[index]}`}>{product.title}</Link></h3>
-                    <p>{product.text}</p>
+                    <p className="project-two__description">{product.text}</p>
                     <Link href={`/${lang}/products/${featuredProductSlugs[index]}`} className="project-two__link">{copy.detail}<span className="icon-right-arrow"></span></Link>
                   </div>
                 </article>
@@ -111,14 +113,14 @@ export default function Home({ params: { lang } }: { params: { lang: Locale } })
 
       <section className="expectation-one">
         <div className="expectation-one__bg" style={{ backgroundImage: 'url(/assets/images/backgrounds/expectation-one-bg.jpg)' }}></div>
-        <SectionTitle tagline={copy.processTag} title={copy.processTitle} align="center" />
-        <div className="expectation-one__inner">
-          <div className="container">
-            <p className="text-center expectation-one__intro">{copy.processText}</p>
+        <div className="container">
+          <SectionTitle tagline={copy.processTag} title={copy.processTitle} align="center" />
+          <p className="text-center expectation-one__intro">{copy.processText}</p>
+          <div className="expectation-one__inner">
             <ul className="expectation-one__points list-unstyled">
               {copy.steps.map((step, index) => (
                 <li key={step.title}>
-                  <div className="icon"><span className={`fa fa-${index === 0 ? 'bullseye' : index === 1 ? 'sliders' : 'check'}`}></span></div>
+                  <div className="icon"><span className={`fa fa-${index === 0 ? 'bullseye' : index === 1 ? 'sliders-h' : 'check'}`} aria-hidden="true"></span></div>
                   <h3 className="expectation-one__title">{step.title}</h3>
                   <p className="expectation-one__text">{step.text}</p>
                 </li>
