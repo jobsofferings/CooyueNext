@@ -1,6 +1,6 @@
 const nodemailer = require("nodemailer");
 
-const DEFAULT_RECIPIENT_EMAIL = "isayiyaa1@gmail.com";
+const DEFAULT_RECIPIENT_EMAIL = "a2821740092@gmail.com";
 const DEFAULT_FROM_NAME = "Cooyue Contact";
 const DEFAULT_SUBJECT_PREFIX = "Cooyue Contact";
 
@@ -62,9 +62,7 @@ function getSmtpConfig(prefix, fallbackUser = "") {
 
 function getContactMailConfig() {
   const recipientEmail = String(
-    process.env.CONTACT_RECIPIENT_EMAIL ||
-      process.env.CONTACT_SMTP_USER ||
-      DEFAULT_RECIPIENT_EMAIL
+    process.env.CONTACT_RECIPIENT_EMAIL || DEFAULT_RECIPIENT_EMAIL
   ).trim();
   const smtpConfig = getSmtpConfig(
     "CONTACT_SMTP",

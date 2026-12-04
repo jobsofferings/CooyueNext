@@ -30,7 +30,12 @@ SMTP 接受只代表邮件已交给发送服务，不保证最终进入收件箱
 两个通道共用 `CONTACT_SMTP_CONNECTION_TIMEOUT_MS`、`CONTACT_SMTP_GREETING_TIMEOUT_MS`、
 `CONTACT_SMTP_SOCKET_TIMEOUT_MS`，默认分别为 15000、15000、30000 毫秒。
 
-`CONTACT_RECIPIENT_EMAIL` 控制收件人，默认是 `isayiyaa1@gmail.com`，不会因为切换发送邮箱而改变。
+通用联系表单、产品详情咨询、选型对比询盘都使用同一邮件服务，统一发送至 `a2821740092@gmail.com`。
+访客填写的邮箱保留在邮件正文的“邮箱 / Email”字段，并用作 `Reply-To`，方便销售直接回复；不会作为收件人、抄送或密送地址，也不会自动给访客发送回执。
+
+`CONTACT_RECIPIENT_EMAIL` 控制收件人，代码默认值是 `a2821740092@gmail.com`，不会从 SMTP 发件账号推断。
+生产 `docker-compose.yml` 显式设置该收件箱，优先于 `server/.env` 中的历史配置，确保部署后所有询盘仍发往同一地址。
+非 Compose 启动时，请将本地 `server/.env` 中的 `CONTACT_RECIPIENT_EMAIL` 也设为 `a2821740092@gmail.com`，不要沿用旧示例中的收件地址。
 发件人地址随实际使用的通道切换；发件人名称、主题、正文和访客的回复地址保持一致。
 QQ 失败切换时，服务日志只记录 SMTP 主机和错误码，不记录授权码。
 
@@ -38,6 +43,6 @@ QQ 失败切换时，服务日志只记录 SMTP 主机和错误码，不记录�
 
 ## 验证
 
-运行 `cd server && npm run test:contact`。
+运行 `cd server && npm run test:contact`，以及 `node --test tests/product-inquiry.test.js tests/deploy-script.test.js`。
 测试使用模拟 SMTP 传输，不向真实邮箱发送邮件。
-覆盖 QQ 优先、QQ 失败后 Gmail 接管、全部失败、单通道配置和超时设置等场景。
+覆盖统一收件箱、单品和对比询盘、正文中的客户邮箱、QQ 优先、QQ 失败后 Gmail 接管、全部失败、单通道配置和超时设置等场景。

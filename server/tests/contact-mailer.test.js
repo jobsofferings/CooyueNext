@@ -141,17 +141,42 @@ test("QQ success returns immediately without creating a Gmail transport", async 
 });
 
 test("the configured inquiry recipient is used as SMTP to, not the visitor reply-to", async (testContext) => {
-  process.env.CONTACT_RECIPIENT_EMAIL = "isayiyaa1@gmail.com";
+  process.env.CONTACT_RECIPIENT_EMAIL = "a2821740092@gmail.com";
   const attempts = mockTransports(testContext, [
-    { ...deliveryInfo, envelope: { to: ["isayiyaa1@gmail.com"] }, accepted: ["isayiyaa1@gmail.com"] },
+    { ...deliveryInfo, envelope: { to: ["a2821740092@gmail.com"] }, accepted: ["a2821740092@gmail.com"] },
   ]);
 
   const result = await sendContactEmail(payload);
 
-  assert.equal(attempts[0].message.to, "isayiyaa1@gmail.com");
+  assert.equal(attempts[0].message.to, "a2821740092@gmail.com");
   assert.equal(attempts[0].message.replyTo, payload.email);
-  assert.equal(result.recipientEmail, "isayiyaa1@gmail.com");
+  assert.ok(attempts[0].message.text.includes(`邮箱: ${payload.email}`));
+  assert.equal(attempts[0].message.cc, undefined);
+  assert.equal(attempts[0].message.bcc, undefined);
+  assert.equal(result.recipientEmail, "a2821740092@gmail.com");
 });
+
+for (const locale of ["zh", "en"]) {
+  test(`${locale} inquiries keep the default sales inbox and visitor email through SMTP fallback`, async (testContext) => {
+    delete process.env.CONTACT_RECIPIENT_EMAIL;
+    const attempts = mockTransports(testContext, [
+      new Error("QQ unavailable"),
+      { ...deliveryInfo, accepted: ["a2821740092@gmail.com"] },
+    ]);
+
+    const result = await sendContactEmail({ ...payload, locale });
+
+    assert.equal(result.recipientEmail, "a2821740092@gmail.com");
+    assert.equal(attempts.length, 2);
+    for (const { message } of attempts) {
+      assert.equal(message.to, "a2821740092@gmail.com");
+      assert.equal(message.replyTo, payload.email);
+      assert.ok(message.text.includes(`${locale === "zh" ? "邮箱" : "Email"}: ${payload.email}`));
+      assert.equal(message.cc, undefined);
+      assert.equal(message.bcc, undefined);
+    }
+  });
+}
 
 test("SMTP resolution without acceptance of the configured recipient is a failure", async (testContext) => {
   delete process.env.CONTACT_QQ_SMTP_USER;
@@ -261,14 +286,14 @@ test("legacy Gmail sender inference and default recipient are preserved", () => 
   process.env.CONTACT_SMTP_PASS = gmailAuthorization;
   let config = getContactMailConfig();
   assert.equal(config.enabled, true);
-  assert.equal(config.recipientEmail, "isayiyaa1@gmail.com");
+  assert.equal(config.recipientEmail, "a2821740092@gmail.com");
   assert.equal(config.transports[0].smtpUser, config.recipientEmail);
   assert.equal(config.transports[0].smtpHost, "smtp.gmail.com");
 
   process.env.CONTACT_FROM_EMAIL = "legacy@gmail.com";
   config = getContactMailConfig();
   assert.equal(config.transports[0].smtpUser, "legacy@gmail.com");
-  assert.equal(config.recipientEmail, "isayiyaa1@gmail.com");
+  assert.equal(config.recipientEmail, "a2821740092@gmail.com");
 });
 
 test("both transports retain the configured connection timeouts", async (testContext) => {

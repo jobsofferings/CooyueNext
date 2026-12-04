@@ -68,6 +68,7 @@ services:
       - ./server/.env
     environment:
       - NODE_ENV=production
+      - CONTACT_RECIPIENT_EMAIL=a2821740092@gmail.com
       - AGENT_NEWS_ORIGIN=http://next-app:3000
     extra_hosts:
       - "host.docker.internal:host-gateway"

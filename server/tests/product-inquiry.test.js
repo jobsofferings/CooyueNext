@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const express = require("express");
+const nodemailer = require("nodemailer");
 const { createService, text, slugsOf } = require("../src/modules/knowledge/service");
 const { publicCatalogProduct, catalogScope } = require("../src/modules/knowledge/catalog");
 const { features, normalizeVector, productVector, queryBranches, retrieveCatalog } = require("../src/modules/knowledge/catalog-retriever");
@@ -53,7 +54,7 @@ function fixturePool() {
         return { rows: draft?.confirmation_token_hash === parameters[1] ? [draft] : [] };
       }
       if (sql.includes("INSERT INTO mail_tasks")) {
-        const task = { id: randomUUID(), status: parameters[4] };
+        const task = { id: randomUUID(), recipient_email: parameters[0], body_preview: parameters[3], status: parameters[4] };
         tasks.set(task.id, task);
         return { rows: [task] };
       }
@@ -78,6 +79,29 @@ function fixturePool() {
 function mockMail(context, send) {
   context.mock.method(mailer, "getContactMailConfig", () => ({ enabled: true, recipientEmail: "staff@example.invalid", subjectPrefix: "Test inquiry" }));
   return context.mock.method(mailer, "sendContactEmail", send || (async () => ({ messageId: "test-inquiry" })));
+}
+
+function mockSmtpDelivery(context) {
+  const originalEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith("CONTACT_")));
+  for (const key of Object.keys(originalEnv)) delete process.env[key];
+  context.after(() => {
+    for (const key of Object.keys(process.env)) {
+      if (key.startsWith("CONTACT_")) delete process.env[key];
+    }
+    Object.assign(process.env, originalEnv);
+  });
+  Object.assign(process.env, {
+    CONTACT_QQ_SMTP_USER: "sender@qq.com",
+    CONTACT_QQ_SMTP_PASS: randomUUID(),
+  });
+  const messages = [];
+  context.mock.method(nodemailer, "createTransport", () => ({
+    async sendMail(message) {
+      messages.push(message);
+      return { messageId: "test-sales-inquiry", accepted: [message.to], envelope: { to: [message.to] } };
+    },
+  }));
+  return messages;
 }
 
 async function draftFor(pool) {
@@ -154,6 +178,33 @@ test("confirmation sends the selected products and contact details once, then re
   assert.equal([...pool.tasks.values()][0].status, "sent");
 });
 
+for (const locale of ["zh", "en"]) {
+  test(`${locale} comparison inquiries send only to the sales inbox with the visitor email in the body`, async (context) => {
+    const messages = mockSmtpDelivery(context);
+    const pool = fixturePool();
+    for (const product of pool.products) product.locale = locale;
+    const service = createService(pool);
+    const draft = await service.draft({ locale, query: "K10", productSlugs: ["k10-board", "ir-eyepiece"] });
+    const details = confirmation(draft);
+
+    const result = await service.confirm(draft.id, details);
+
+    assert.deepEqual(result, { status: "submitted", delivery: "sent" });
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0].to, "a2821740092@gmail.com");
+    assert.equal(messages[0].replyTo, details.email);
+    assert.ok(messages[0].text.includes(`${locale === "zh" ? "邮箱" : "Email"}: ${details.email}`));
+    assert.match(messages[0].text, /K10 视频转换板/);
+    assert.match(messages[0].text, /红外镜头目镜/);
+    assert.equal(messages[0].cc, undefined);
+    assert.equal(messages[0].bcc, undefined);
+    const task = [...pool.tasks.values()][0];
+    assert.equal(task.recipient_email, "a2821740092@gmail.com");
+    assert.equal(task.body_preview, messages[0].text);
+    assert.equal(task.status, "sent");
+  });
+}
+
 test("failed SMTP never reports success and a subsequent confirmation can retry", async (context) => {
   let attempts = 0;
   mockMail(context, async () => { attempts += 1; if (attempts === 1) throw new Error("SMTP unavailable"); return { messageId: "retry-sent" }; });
@@ -201,6 +252,39 @@ test("generated catalog context is not truncated by the manual content limit", (
   assert.ok(message.length > 1000);
   assert.match(message, /\/zh\/products\/k10-board/);
   assert.ok(!message.includes("目录价格"));
+});
+
+test("single-product contact submissions send only to the sales inbox with the visitor email in the body", async (context) => {
+  const messages = mockSmtpDelivery(context);
+  const pool = fixturePool();
+  context.mock.method(require("../src/config/db"), "getProductsPool", async () => pool);
+  const app = express();
+  app.use(express.json());
+  app.use("/contact", require("../src/modules/contact/routes"));
+  const server = await new Promise((resolve) => { const listener = app.listen(0, "127.0.0.1", () => resolve(listener)); });
+  context.after(() => new Promise((resolve) => server.close(resolve)));
+
+  for (const locale of ["zh", "en"]) {
+    const email = `${locale}-customer@example.invalid`;
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/contact`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Customer", email, lang: locale, message: "Product: H-M52 HUNT\n\n请报价",
+        pagePath: `/${locale}/contact?product=thermtec-h-m52-hunt-eyepiece` }),
+    });
+    assert.equal(response.status, 201);
+    const message = messages.at(-1);
+    assert.equal(message.to, "a2821740092@gmail.com");
+    assert.equal(message.replyTo, email);
+    assert.ok(message.text.includes(`${locale === "zh" ? "邮箱" : "Email"}: ${email}`));
+    assert.match(message.text, /Product: H-M52 HUNT/);
+    assert.equal(message.cc, undefined);
+    assert.equal(message.bcc, undefined);
+    const task = [...pool.tasks.values()].at(-1);
+    assert.equal(task.recipient_email, "a2821740092@gmail.com");
+    assert.equal(task.body_preview, message.text);
+    assert.equal(task.status, "sent");
+  }
+  assert.equal(messages.length, 2);
 });
 
 test("contact endpoint rejects oversized raw name, email and message before delivery", async (context) => {

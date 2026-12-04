@@ -108,6 +108,13 @@ test('Compose uses the production Dockerfile with locked dependencies and bounde
   assert.match(dockerfile, /NODE_OPTIONS=--max-old-space-size=1024 yarn build/);
 });
 
+test('Compose pins all inquiry recipients instead of inheriting an outdated env file value', () => {
+  const compose = readFileSync(path.resolve(__dirname, '../../docker-compose.yml'), 'utf8');
+  const serverService = compose.split('\n  server:\n')[1].split('\nnetworks:\n')[0];
+  assert.match(serverService, /env_file:\s+- \.\/server\/\.env/);
+  assert.match(serverService, /environment:\s+- NODE_ENV=production\s+- CONTACT_RECIPIENT_EMAIL=a2821740092@gmail\.com/);
+});
+
 test('Next build reaches the host backend without replacing the public or runtime API address', () => {
   const root = path.resolve(__dirname, '../..');
   const compose = readFileSync(path.join(root, 'docker-compose.yml'), 'utf8');
