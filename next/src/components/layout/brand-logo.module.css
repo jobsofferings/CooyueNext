@@ -1,0 +1,14 @@
+.wordmark {
+  display: inline-block;
+  color: #10213b;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.inverted {
+  color: #fff;
+}

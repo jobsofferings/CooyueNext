@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { Suspense, useEffect } from 'react'
 import LanguageSwitcher from '@/components/LanguageSwitcher'
+import BrandLogo from './BrandLogo'
 import { siteConfig } from '@/config/site.config'
 import { useDictionary } from '@/hooks/useDictionary'
 import { useNavigation } from './NavigationProvider'
@@ -30,8 +31,8 @@ export default function Header() {
         <div className={`main-menu__wrapper ${styles.navigation}`}>
           <div className="main-menu__wrapper-inner">
             <div className="main-menu__logo">
-              <Link href={getLocalizedHref('/')}>
-                <img src="/assets/images/resources/logo-1.png" alt={dict('Logo image')} />
+              <Link href={getLocalizedHref('/')} aria-label={lang === 'zh' ? 'Cooyue 首页' : 'Cooyue home'}>
+                <BrandLogo />
               </Link>
             </div>
             <div className="main-menu__call">

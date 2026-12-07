@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { siteConfig } from '@/config/site.config'
 import { useDictionary } from '@/hooks/useDictionary'
+import BrandLogo from './BrandLogo'
 
 const footerGalleryItems = [
   {
@@ -66,8 +67,8 @@ export default function Footer() {
             <div className="col-xl-3 col-lg-6 col-md-6">
               <div className="footer-widget__column footer-widget__about">
                 <div className="footer-widget__logo">
-                  <Link href={getLocalizedHref('/')}>
-                    <img src="/assets/images/resources/footer-logo.png" alt="" />
+                  <Link href={getLocalizedHref('/')} aria-label={lang === 'zh' ? 'Cooyue 首页' : 'Cooyue home'}>
+                    <BrandLogo inverted />
                   </Link>
                 </div>
                 <p className="footer-widget__about-text">{siteConfig.company.legalName} · Cooyue Tech</p>

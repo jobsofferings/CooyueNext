@@ -1,0 +1,47 @@
+.page {
+  display: grid;
+  min-height: 65vh;
+  padding: 80px 20px;
+  place-items: center;
+  background: #f3f6fa;
+  color: #10213b;
+}
+
+.content {
+  width: 100%;
+  max-width: 760px;
+}
+
+.code {
+  margin: 28px 0 8px;
+  color: #cf0018;
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.content h1 {
+  margin-bottom: 20px;
+  font-size: clamp(28px, 5vw, 42px);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.actions a {
+  text-align: center;
+}
+
+@media (max-width: 575px) {
+  .page {
+    padding: 48px 20px;
+  }
+
+  .actions a {
+    width: 100%;
+  }
+}

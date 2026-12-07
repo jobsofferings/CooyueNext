@@ -8,9 +8,11 @@
     "start": "next start",
     "lint": "next lint",
     "test:rendering": "node --test tests/rendering-data.test.cjs",
+    "test:routing": "node --test tests/site-routing.test.cjs",
     "test:agent": "node --test tests/agent-*.test.cjs",
     "test:layout:browser": "node tests/company-layout.browser.cjs",
     "test:website:browser": "node tests/website-regressions.browser.cjs",
+    "test:routing:browser": "node tests/site-routing.browser.cjs",
     "test:agent:browser": "node tests/agent-chat.browser.cjs"
   },
   "dependencies": {

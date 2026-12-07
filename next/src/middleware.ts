@@ -1,46 +1,37 @@
-// ./src/middleware.ts
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { i18n } from './i18n-config'
 
-// 获取用户语言偏好
 function getLocale(request: NextRequest): string {
-  // 获取请求头中的 accept-language 字段
-  const acceptLanguage = request.headers.get('accept-language')
-  const languages = acceptLanguage ? acceptLanguage.split(',') : []
-  // 可用的语言列表
-  const locales: string[] = i18n.locales as unknown as string[]
+  const preferences = (request.headers.get('accept-language') || '').split(',').map((entry) => {
+    const [language, ...parameters] = entry.toLowerCase().split(';').map((part) => part.trim())
+    const qualityParameter = parameters.find((parameter) => parameter.startsWith('q='))
+    const quality = qualityParameter === undefined ? 1 : /^q=(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.test(qualityParameter)
+      ? Number(qualityParameter.slice(2)) : 0
+    return { language, quality }
+  }).filter(({ quality }) => quality > 0).sort((left, right) => right.quality - left.quality)
 
-  // 开始匹配语言
-  for (const lang of languages) {
-    const language = lang.split(';')[0].trim().toLowerCase(); // 处理优先级，提取语言代码
-    if (locales.includes(language)) {
-      return language;
-    }
+  for (const { language } of preferences) {
+    const locale = i18n.locales.find((candidate) => language === candidate || language.startsWith(`${candidate}-`))
+    if (locale) return locale
   }
-  
-  // 未匹配上，返回默认语言
-  return i18n.defaultLocale;
+
+  return i18n.defaultLocale
 }
 
-// 中间件
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
-  // 检查路径是否缺少语言前缀
   const pathnameIsMissingLocale = i18n.locales.every(
     (locale) => !pathname.startsWith(`/${locale}/`) && pathname !== `/${locale}`
   )
 
-  // 无语言前缀，重定向
   if (pathnameIsMissingLocale) {
-    const locale = getLocale(request);
-    return NextResponse.redirect(
-      new URL(`/${locale}${pathname.startsWith('/') ? '' : '/'}${pathname}`, request.url)
-    )
+    const destination = request.nextUrl.clone()
+    destination.pathname = `/${getLocale(request)}${pathname}`
+    return NextResponse.redirect(destination)
   }
 }
 
-// 配置中间件的匹配规则
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|assets).*)',], 
+  matcher: ['/((?!api(?:/|$)|_next(?:/|$)|assets(?:/|$)|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$).*)'],
 }

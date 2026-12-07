@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { siteConfig } from '@/config/site.config'
 import { useNavigation } from './NavigationProvider'
+import BrandLogo from './BrandLogo'
 
 export default function MobileNav() {
   const params = useParams()
@@ -46,8 +47,8 @@ export default function MobileNav() {
           <i className="fa fa-times"></i>
         </button>
         <div className="logo-box">
-          <Link href={getLocalizedHref('/')} aria-label="logo image" onClick={() => setMobileOpen(false)}>
-            <img src="/assets/images/resources/logo-2.png" width="135" alt="Cooyue Tech" />
+          <Link href={getLocalizedHref('/')} aria-label={lang === 'zh' ? 'Cooyue 首页' : 'Cooyue home'} onClick={() => setMobileOpen(false)}>
+            <BrandLogo inverted />
           </Link>
         </div>
         <nav className="mobile-nav__container">
