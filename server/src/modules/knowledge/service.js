@@ -5,6 +5,7 @@ const { analyzeQuery, createRetriever } = require("./retriever");
 const { getCatalog, publicCatalogProduct } = require("./catalog");
 const { retrieveCatalog } = require("./catalog-retriever");
 const { prepareDelivery, deliverInquiry } = require("./inquiry-delivery");
+const { INQUIRY_MESSAGE_LIMIT } = require("../contact/payload");
 
 function fail(message, status = 400) {
   throw Object.assign(new Error(message), { status });
@@ -116,10 +117,10 @@ function createService(pool) {
 
     async draft(input) {
       const locale = localeOf(input.locale);
-      const query = text(input.query, "query", 500);
-      const requirements = text(input.requirements, "requirements", 1000, false);
+      const query = text(input.query, "query", 1000);
+      const requirements = text(input.requirements, "requirements", INQUIRY_MESSAGE_LIMIT, false);
       const question = text(input.question, "question", 1000, false);
-      if (query.length + requirements.length + question.length > 1000) fail("User-written inquiry content must not exceed 1000 characters");
+      if (query.length + requirements.length + question.length > INQUIRY_MESSAGE_LIMIT) fail(`User-written inquiry content must not exceed ${INQUIRY_MESSAGE_LIMIT} characters`);
       const products = await selectedProducts(locale, slugsOf(input.productSlugs));
       const confirmationToken = randomBytes(32).toString("hex");
       const summary = { category: "catalog", query, question, requirements, products };

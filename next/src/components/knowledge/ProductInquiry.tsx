@@ -5,6 +5,7 @@ import Link from 'next/link'
 import type { Locale } from '@/i18n-config'
 import { knowledgeRequest, type InquiryDraft, type KnowledgeProduct } from '@/lib/knowledge-api'
 import { scrollChatTarget } from '@/lib/agent-scroll'
+import { INQUIRY_MESSAGE_LIMIT } from '@/lib/contact-api'
 import styles from './agent.module.css'
 
 export default function ProductInquiry({ locale, query, products, disabled, stale, onBusyChange }: {
@@ -58,7 +59,7 @@ export default function ProductInquiry({ locale, query, products, disabled, stal
 
   async function preview(event: FormEvent) {
     event.preventDefault()
-    if (!query || !products.length || contentLength > 1000) return
+    if (!query || !products.length || contentLength > INQUIRY_MESSAGE_LIMIT) return
     await run('draft', async (signal) => {
       setDraft(null); setConsent(false)
       const result = await knowledgeRequest<InquiryDraft>('inquiries/draft', { locale, query, requirements, productSlugs: products.map((product) => product.slug) }, signal)
@@ -84,10 +85,10 @@ export default function ProductInquiry({ locale, query, products, disabled, stal
       <form className={styles.inquiryForm} onSubmit={preview}>
         <label htmlFor={`${prefix}-query`}>{chinese ? '本轮需求' : 'Requirements from this turn'}</label><p id={`${prefix}-query`}>{query}</p>
         <label htmlFor={`${prefix}-requirements`}>{chinese ? '补充需求与待确认问题' : 'Additional requirements and questions'}</label>
-        <textarea id={`${prefix}-requirements`} value={requirements} maxLength={Math.max(0, 1000 - query.length)} disabled={locked}
+        <textarea id={`${prefix}-requirements`} value={requirements} disabled={locked} aria-invalid={contentLength > INQUIRY_MESSAGE_LIMIT || undefined}
           onChange={(event) => { setRequirements(event.target.value); setDraft(null); setConsent(false) }} aria-describedby={`${prefix}-limit`} />
-        <small id={`${prefix}-limit`}>{chinese ? '含本轮需求，手填内容最多 1000 字' : 'Up to 1,000 characters including this turn’s requirements'} · {contentLength}/1000</small>
-        <button type="submit" className={styles.actionButton} disabled={locked || contentLength > 1000 || !query}>{busy === 'draft' ? chinese ? '正在生成预览…' : 'Preparing preview…' : chinese ? '预览询盘邮件' : 'Preview inquiry email'}</button>
+        <small id={`${prefix}-limit`}>{chinese ? '含本轮需求，手填内容最多 5,000 字；超限内容保留，请删减后发送' : 'Up to 5,000 characters including this turn’s requirements; excess text is preserved, but must be shortened before sending'} · {contentLength}/{INQUIRY_MESSAGE_LIMIT}</small>
+        <button type="submit" className={styles.actionButton} disabled={locked || contentLength > INQUIRY_MESSAGE_LIMIT || !query}>{busy === 'draft' ? chinese ? '正在生成预览…' : 'Preparing preview…' : chinese ? '预览询盘邮件' : 'Preview inquiry email'}</button>
       </form>
       {draft && <div ref={previewElement} tabIndex={-1} className={styles.inquiryPreview} data-inquiry-preview>
         <h4>{chinese ? '请核对邮件内容' : 'Review your email'}</h4><p>{draft.summary.query}</p>

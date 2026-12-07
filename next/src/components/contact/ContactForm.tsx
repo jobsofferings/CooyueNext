@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { FormEvent, useEffect, useId, useMemo, useState } from 'react'
 import type { Locale } from '@/i18n-config'
-import { submitContactMessage } from '@/lib/contact-api'
+import { INQUIRY_MESSAGE_LIMIT, submitContactMessage, type InquiryContext } from '@/lib/contact-api'
 
 type ContactFormLabels = {
   name: string
@@ -24,6 +24,7 @@ type ContactFormProps = {
   labels: ContactFormLabels
   initialValues: ContactFormInitialValues
   product?: { slug: string; model: string }
+  context?: InquiryContext
 }
 
 const STATUS_COPY = {
@@ -54,15 +55,14 @@ type StatusState = {
   message: string
 }
 
-export function ContactForm({ lang, pagePath, labels, initialValues, product }: ContactFormProps) {
+export function ContactForm({ lang, pagePath, labels, initialValues, product, context }: ContactFormProps) {
   const copy = useMemo(() => STATUS_COPY[lang] || STATUS_COPY.en, [lang])
   const [values, setValues] = useState(initialValues)
   const [ready, setReady] = useState(false)
   const [status, setStatus] = useState<StatusState>({ kind: 'idle', message: '' })
   const prefix = useId()
   const draftKey = `cooyue:contact-draft:v1:${product?.slug || 'general'}`
-  const productPrefix = product ? `Product: ${product.model}\n\n` : ''
-  const messageLimit = Math.max(0, 1000 - productPrefix.length)
+  const messageLimit = INQUIRY_MESSAGE_LIMIT
   const { name, email, message } = values
   const overLimit = message.length > messageLimit
 
@@ -107,16 +107,26 @@ export function ContactForm({ lang, pagePath, labels, initialValues, product }: 
     setStatus({ kind: 'sending', message: copy.sending })
 
     try {
+      let sourcePath = context?.sourcePath || (product ? `/${lang}/products/${product.slug}` : '')
+      if (!sourcePath) {
+        try {
+          const origin = JSON.parse(window.sessionStorage.getItem('cooyue:inquiry-origin') || 'null')
+          if (origin && typeof origin.sourcePath === 'string' && Date.now() - origin.savedAt < 30 * 60 * 1000) sourcePath = origin.sourcePath
+        } catch {}
+      }
+      if (!sourcePath && !window.location.pathname.endsWith('/contact')) sourcePath = window.location.pathname
       await submitContactMessage({
         name: trimmedName,
         email: trimmedEmail,
-        message: `${productPrefix}${trimmedMessage}`,
+        message: trimmedMessage,
         lang,
         pagePath,
+        context: { ...context, sourcePath, ...(product ? { productSlug: product.slug, productModel: product.model } : {}) },
       })
 
       setValues({ name: '', email: '', message: '' })
       try { window.sessionStorage.removeItem(draftKey) } catch {}
+      try { window.sessionStorage.removeItem('cooyue:inquiry-origin') } catch {}
       setStatus({ kind: 'success', message: copy.success })
     } catch (error) {
       console.error('[ContactForm] submit failed:', error)
@@ -198,6 +208,7 @@ export function ContactForm({ lang, pagePath, labels, initialValues, product }: 
                 </button>
               </div>
               <p className="contact-page__draft-note">{copy.draft}</p>
+              <p className="contact-page__draft-note">{lang === 'zh' ? '邮件会附带当前产品或来源页面，便于销售理解您的需求；不会占用留言字数。' : 'The email includes the product or referring page to help sales understand your request, without using your message allowance.'}</p>
               {status.message ? (
                 <p
                   role="status"

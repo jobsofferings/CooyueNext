@@ -57,6 +57,12 @@ export interface ProductListCard {
   subtitle: string
   description: string
   specs: string[]
+  image: string | null
+  imageIsReference: boolean
+  brand: string
+  resolution: string
+  interfaces: string[]
+  applications: string[]
 }
 
 export interface ProductFamilySection {
@@ -83,6 +89,8 @@ export interface ProductDetailView {
   metrics: ProductMetric[]
   sourceUrl: string | null
   sourceName: string
+  sourceIsCatalog: boolean
+  documents: Array<{ label: string; url: string }>
 }
 
 const CATEGORY_IMAGE_MAP: Record<string, string> = {
@@ -251,10 +259,6 @@ function getSpecs(record: ProductRecord): string[] {
     return metrics.map((metric) => `${metric.label}: ${metric.value}`)
   }
 
-  if (record.tags.length > 0) {
-    return record.tags.slice(0, 4)
-  }
-
   return []
 }
 
@@ -313,6 +317,38 @@ function getSourceUrl(record: ProductRecord): string | null {
   return null
 }
 
+function getDocuments(record: ProductRecord): Array<{ label: string; url: string }> {
+  const extra = asRecord(record.extra)
+  const documents = [extra.documents, extra.source_documents].flatMap((value) => Array.isArray(value) ? value : [])
+  return documents.flatMap((item) => {
+    const document = asRecord(item)
+    const label = document.label || document.title
+    if (typeof label !== 'string' || typeof document.url !== 'string') return []
+    try {
+      const url = new URL(document.url)
+      return url.protocol === 'https:' && !url.username && !url.password ? [{ label, url: url.href }] : []
+    } catch { return [] }
+  }).filter((document, index, all) => all.findIndex((entry) => entry.url === document.url) === index)
+}
+
+function getPurchaseFilters(record: ProductRecord) {
+  const specifications = asRecord(record.specifications)
+  const extra = asRecord(record.extra)
+  const filters = asRecord(specifications.purchase_filters)
+  const metrics = getMetrics(record)
+  const resolution = filters.resolution || metrics.find((metric) => /(?:IR|thermal|detector|native).*resolution|(?:红外|热成像|探测器).*分辨率/i.test(metric.label))?.value || ''
+  const dimensions = String(resolution).match(/(\d+)\s*[x×*]\s*(\d+)/i)
+  const interfaces = asStringArray(filters.interfaces)
+  const interfaceText = metrics.filter((metric) => /interface|connectivity|接口|连接|USB|Wi-Fi|Bluetooth|output|input|输出|输入/i.test(metric.label)
+    && !/^(no|none|not supported|不支持|无|—|-)$/i.test(metric.value.trim())).map((metric) => `${metric.label} ${metric.value}`).join(' ')
+  return {
+    brand: String(extra.brand || specifications.brand || ''),
+    resolution: dimensions ? `${dimensions[1]} × ${dimensions[2]}` : '',
+    interfaces: interfaces.length ? interfaces : ['USB-C', 'USB', 'Ethernet', 'SDI', 'HDMI', 'Wi-Fi', 'Bluetooth'].filter((value) => new RegExp(`\\b${value}\\b`, 'i').test(interfaceText)),
+    applications: asStringArray(filters.applications).length ? asStringArray(filters.applications) : asStringArray(extra.applications),
+  }
+}
+
 export function toProductFamilySections(
   categories: ProductCategoryRecord[],
   products: ProductRecord[]
@@ -342,6 +378,9 @@ export function toProductFamilySections(
                 ? extra.card_description
                 : record.short_description || record.description || '',
             specs: getSpecs(record),
+            image: getProductImage(record),
+            imageIsReference: extra.image_confidence === 'source_page_fallback',
+            ...getPurchaseFilters(record),
           }
         }),
       }
@@ -377,10 +416,12 @@ export function toProductDetail(record: ProductRecord): ProductDetailView {
     hasImage: Boolean(getProductImage(record)),
     intro: record.description || record.short_description || record.name,
     highlights: highlights.length > 0 ? highlights : getSpecs(record),
-    applications: applications.length > 0 ? applications : record.tags.slice(0, 4),
+    applications,
     metrics: getMetrics(record),
     sourceUrl: getSourceUrl(record),
     sourceName: [extra.source_name, specifications.source_name, specifications.source_type].find((value): value is string => typeof value === 'string' && Boolean(value.trim())) || '',
+    sourceIsCatalog: extra.source_scope === 'catalog' || /\/industrial-products\/?$|\/oem\/?$|\/products\/?$/.test(getSourceUrl(record) || ''),
+    documents: getDocuments(record),
   }
 }
 

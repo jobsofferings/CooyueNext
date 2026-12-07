@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import HtmlLangSync from '@/components/layout/HtmlLangSync'
+import InquiryOrigin from '@/components/contact/InquiryOrigin'
 import '@/styles/i18n-enhancements.css'
 
 export default function AppLayout({
@@ -25,6 +26,7 @@ export default function AppLayout({
       </head>
       <body>
         <HtmlLangSync />
+        <InquiryOrigin />
 
         {children}
       </body>

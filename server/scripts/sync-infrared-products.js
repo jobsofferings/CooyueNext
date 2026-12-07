@@ -120,8 +120,8 @@ const categoryMeta = {
   },
   "thermal-phone-modules": {
     parent_slug: "infrared-products",
-    en: "Phone Thermal Modules",
-    zh: "手机热像模块",
+    en: "Smartphone Thermal Cameras",
+    zh: "手机热成像仪",
     enDescription: "Thermal camera modules and attachments for mobile phones.",
     zhDescription: "面向手机的热像模块和热成像附件。",
     display_order: 25,
@@ -711,14 +711,14 @@ function makeProduct(group, model, locale, displayOrder) {
       : `${group.brand} ${group.family} ${categoryName}型号`
     : isSample
       ? `${group.brand} internal sample ${categoryName.toLowerCase()} for catalog display`
-      : `${group.brand} ${group.family} ${categoryName.toLowerCase()} model`;
+      : `${name} · ${categoryName}`;
   const description = locale === "zh"
     ? isSample
       ? `${name} 是 Cooyue 内部样例产品资料，用于完善前台分类展示。型号和详细规格需在正式发布前由产品负责人确认。`
-      : `${name} 是一条有来源的红外产品资料，型号来自 ${group.source_name}。此记录只保存已核实的品牌、型号、类别与来源，详细规格以来源页面为准。`
+      : `${category.zhDescription} 请提供应用、数量、所需配置及目的地，以便在报价前核对该型号的供货和适用条件。`
     : isSample
       ? `${name} is a Cooyue internal sample catalog entry for frontend category coverage. Model naming and specifications should be confirmed before a formal release.`
-      : `${name} is a source-backed infrared product catalog entry from ${group.source_name}. This record stores verified brand, model, category, and source information; detailed specifications should be checked on the linked source page.`;
+      : `${category.enDescription} Send your application, quantity, required configuration and destination so we can check this model before quoting.`;
   const sourceFields = group.source_url
     ? {
       source_url: group.source_url,
@@ -757,15 +757,9 @@ function makeProduct(group, model, locale, displayOrder) {
       source_name: group.source_name,
       ...sourceFields,
       ...sampleFields,
-      subtitle: shortDescription,
-      card_description: shortDescription,
-      highlights: locale === "zh"
-        ? isSample
-          ? ["内部样例产品", "价格未填写", "正式发布前需确认规格"]
-          : ["型号来自来源页面", "价格未填写", "详细参数以来源页面为准"]
-        : isSample
-          ? ["Internal sample product", "Price intentionally left blank", "Specifications require confirmation before release"]
-          : ["Model sourced from linked page", "Price intentionally left blank", "Specifications should be verified on the source page"],
+      subtitle: categoryName,
+      card_description: locale === "zh" ? category.zhDescription : category.enDescription,
+      highlights: [],
       applications: [],
       metrics: locale === "zh"
         ? [
@@ -842,12 +836,13 @@ async function upsertProduct(client, product) {
        price = EXCLUDED.price,
        original_price = EXCLUDED.original_price,
        currency = EXCLUDED.currency,
-       images = EXCLUDED.images,
+       images = CASE WHEN cardinality(products_key.images) > 0 THEN products_key.images ELSE EXCLUDED.images END,
        tags = EXCLUDED.tags,
        specifications = EXCLUDED.specifications,
        visibility = EXCLUDED.visibility,
        display_order = EXCLUDED.display_order,
-       extra = EXCLUDED.extra`,
+       extra = EXCLUDED.extra
+     WHERE products_key.extra->>'buyer_specs_revision' IS NULL`,
     [
       product.slug,
       product.category_slug,

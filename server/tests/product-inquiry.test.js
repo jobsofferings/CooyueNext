@@ -28,7 +28,7 @@ function fixturePool() {
     products, drafts, tasks, token,
     async query(sql, parameters = []) {
       if (["BEGIN", "COMMIT", "ROLLBACK"].includes(sql)) return { rows: [] };
-      if (sql.startsWith("SELECT product.*")) {
+      if (sql.startsWith("SELECT product.slug")) {
         assert.match(sql, /category.visibility = 'published'/);
         assert.match(sql, /sample_entry/);
         return { rows: products.filter((product) => product.locale === parameters[0] && product.visibility === "published"
@@ -147,14 +147,14 @@ test("comparison and inquiry drafts accept all twenty returned products but reje
   assert.equal(draft.summary.products.length, 20);
 });
 
-test("draft enforces a combined 1000-character manual-content limit before storing", async () => {
+test("draft accepts a full RFQ and enforces a combined 5000-character manual-content limit before storing", async () => {
   const pool = fixturePool();
   const service = createService(pool);
-  const input = { locale: "zh", query: "K10", requirements: "字".repeat(997), productSlugs: ["k10-board"] };
+  const input = { locale: "zh", query: "K10", requirements: "字".repeat(4997), productSlugs: ["k10-board"] };
   await service.draft(input);
-  await assert.rejects(service.draft({ ...input, requirements: "字".repeat(998) }), /1000/);
-  await assert.rejects(service.draft({ ...input, question: "额外" }), /1000/);
-  await assert.rejects(service.draft({ ...input, requirements: " ".repeat(1001) }), /1000/);
+  await assert.rejects(service.draft({ ...input, requirements: "字".repeat(4998) }), /5000/);
+  await assert.rejects(service.draft({ ...input, question: "额外" }), /5000/);
+  await assert.rejects(service.draft({ ...input, requirements: " ".repeat(5001) }), /5000/);
   assert.equal(pool.drafts.size, 1);
   assert.equal(text("字".repeat(100), "name", 100).length, 100);
   assert.throws(() => text("字".repeat(101), "name", 100), /100/);
@@ -293,7 +293,7 @@ test("contact endpoint rejects oversized raw name, email and message before deli
   app.use("/contact", require("../src/modules/contact/routes"));
   const server = await new Promise((resolve) => { const listener = app.listen(0, "127.0.0.1", () => resolve(listener)); });
   context.after(() => new Promise((resolve) => server.close(resolve)));
-  for (const change of [{ name: "字".repeat(101) }, { email: `${"a".repeat(90)}@example.com` }, { message: "字".repeat(1001) }, { name: `${" ".repeat(100)}A` }]) {
+  for (const change of [{ name: "字".repeat(101) }, { email: `${"a".repeat(90)}@example.com` }, { message: "字".repeat(5001) }, { name: `${" ".repeat(100)}A` }]) {
     const response = await fetch(`http://127.0.0.1:${server.address().port}/contact`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: "Customer", email: "customer@example.invalid", message: "Inquiry", ...change }),

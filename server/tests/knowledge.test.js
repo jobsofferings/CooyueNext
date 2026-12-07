@@ -16,7 +16,7 @@ function fixturePool() {
     id: `${source.key}:${section.key}`, document_id: source.key, section: section.title, content: section.content,
   })));
   return { async query(sql, parameters) {
-    if (sql.startsWith("SELECT product.*")) return { rows: documents.filter((document) => document.locale === parameters[0]
+    if (sql.startsWith("SELECT product.slug")) return { rows: documents.filter((document) => document.locale === parameters[0]
       && (!parameters[1] || parameters[1].includes(document.product_slug))).map((document) => ({
       slug: document.product_slug, locale: document.locale, name: document.product_name, category_slug: "gas-imaging-cameras",
       category_name: "Gas imaging cameras", reviewed_facts: document.facts, extra: {}, specifications: {}, tags: [],

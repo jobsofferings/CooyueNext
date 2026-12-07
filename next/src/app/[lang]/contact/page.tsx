@@ -8,12 +8,15 @@ import { i18n, Locale } from '@/i18n-config'
 import { getSeoByPath, extractSeoMeta } from '@/lib/seo-api'
 import { getCompanyContent } from '@/content/company'
 import { getProductBySlug, toProductDetail } from '@/lib/products-api'
+import Link from 'next/link'
 
 type ContactPageSearchParams = {
   name?: string | string[]
   email?: string | string[]
   message?: string | string[]
   product?: string | string[]
+  category?: string | string[]
+  from?: string | string[]
 }
 
 function firstSearchValue(value?: string | string[]) {
@@ -100,6 +103,7 @@ export default async function ContactPage({
                 }}
                 initialValues={initialValues}
                 product={product ? { slug: product.id, model: product.model } : undefined}
+                context={{ categorySlug: firstSearchValue(searchParams?.category), sourcePath: firstSearchValue(searchParams?.from) }}
               />
             </div>
             <div className="col-xl-7 col-lg-6">
@@ -109,6 +113,7 @@ export default async function ContactPage({
                   title={copy.contactTitle}
                 />
                 <p className="contact-page__intro">{copy.contactText}</p>
+                <p><Link href={`/${lang}/purchasing`}>{lang === 'zh' ? '询盘前了解：目的地、付款、样品、运输与税费责任' : 'Before your RFQ: destinations, payment, samples, shipping and tax responsibilities'}</Link></p>
                 <ul className="contact-page__points list-unstyled">
                   <li>
                     <div className="icon">

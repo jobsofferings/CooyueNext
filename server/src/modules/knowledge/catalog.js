@@ -9,7 +9,14 @@ function catalogScope() {
 }
 
 async function getCatalog(pool, locale, slugs = null) {
-  const { rows } = await pool.query(`SELECT product.*, category.name AS category_name,
+  const { rows } = await pool.query(`SELECT product.slug, product.locale, product.name, product.category_slug,
+    product.short_description, product.description, product.tags, product.display_order,
+    product.specifications - ARRAY['source_parameters', 'purchase_filters']::text[] AS specifications,
+    (SELECT COALESCE(jsonb_object_agg(entry.key, entry.value), '{}'::jsonb)
+      FROM jsonb_each(product.extra) entry
+      WHERE entry.key = ANY(ARRAY['model', 'card_description', 'metrics', 'subtitle', 'highlights', 'applications'])
+        AND NOT (entry.key = 'metrics' AND entry.value = COALESCE(product.specifications->'metrics', 'null'::jsonb))) AS extra,
+    category.name AS category_name,
     (SELECT document.facts FROM knowledge.documents document
       WHERE document.product_slug = product.slug AND document.locale = product.locale
         AND document.approval_status = 'approved' AND document.is_public AND document.reviewed_at <= now()

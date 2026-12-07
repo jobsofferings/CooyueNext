@@ -50,6 +50,7 @@ export default async function FaqPage({ params: { lang } }: { params: { lang: Lo
         <div className="container">
           <SectionTitle tagline={lang === 'zh' ? '产品、定制与采购' : 'Products, customization and purchasing'} title={copy.faqTitle} align="center" />
           <p className="text-center faq-page__intro">{copy.faqDescription}</p>
+          <p className="text-center"><Link href={`/${lang}/purchasing`}>{lang === 'zh' ? '跨境采购：目的地、付款、样品、运输、税费与配置确认' : 'International purchasing: destinations, payment, samples, freight, taxes and configuration'}</Link></p>
           <div className="faq-page__inner">
             <div className="accrodion-grp faq-one-accrodion">
               {getFaqs(lang).map((faq) => <details key={faq.question} className="accrodion"><summary className="accrodion-title"><h4>{faq.question}<span className="accrodion-icon"></span></h4></summary><div className="accrodion-content"><div className="inner"><p>{faq.answer}</p></div></div></details>)}

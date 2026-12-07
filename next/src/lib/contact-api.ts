@@ -1,9 +1,19 @@
+export const INQUIRY_MESSAGE_LIMIT = 5000
+
+export interface InquiryContext {
+  productSlug?: string
+  productModel?: string
+  categorySlug?: string
+  sourcePath?: string
+}
+
 export interface ContactSubmissionInput {
   name: string
   email: string
   message: string
   lang: string
   pagePath: string
+  context?: InquiryContext
 }
 
 export interface ContactSubmissionResponse {

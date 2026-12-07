@@ -35,6 +35,24 @@ const completeProduct = {
   specifications: {}, extra: {}, display_order: 0,
 }
 
+test('cards expose images and factual purchase filters, not display resolution', () => {
+  const api = productsApi()
+  const record = { ...completeProduct, images: ['/camera.png'], extra: { brand: 'HIKMICRO', applications: ['Building inspection'], metrics: [
+    { label: 'Display resolution', value: '1920 × 1080' }, { label: 'Native IR resolution', value: '256 × 192' },
+    { label: 'Interface', value: 'USB-C' },
+  ] } }
+  const card = api.toProductFamilySections([{ slug: 'cores', name: 'Cores' }], [record])[0].products[0]
+  assert.equal(card.image, '/camera.png')
+  assert.equal(card.resolution, '256 × 192')
+  assert.equal(card.brand, 'HIKMICRO')
+  assert(card.interfaces.includes('USB-C'))
+  assert(card.applications.includes('Building inspection'))
+  const detail = api.toProductDetail({ ...record, extra: { documents: [
+    { label: 'Manual', url: 'https://manufacturer.example/manual.pdf' }, { label: 'Unsafe', url: 'javascript:alert(1)' },
+  ] } })
+  assert.equal(detail.documents.length, 1)
+})
+
 test('catalog retains empty categories and parent anchors without duplicating child products', () => {
   const api = productsApi()
   const listedCategories = [

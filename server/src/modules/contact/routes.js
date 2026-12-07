@@ -2,6 +2,7 @@ const express = require("express");
 const { getProductsPool } = require("../../config/db");
 const mailQueries = require("../mail/queries");
 const { buildContactEmail, getContactMailConfig, sendContactEmail } = require("./mailer");
+const { INQUIRY_MESSAGE_LIMIT, normalizeInquiryContext } = require("./payload");
 
 const router = express.Router();
 
@@ -55,6 +56,7 @@ function normalizePayload(body) {
     lang: trimText(payload.lang) || "en",
     pagePath: trimText(payload.pagePath),
     sourceUrl: trimText(payload.sourceUrl),
+    context: normalizeInquiryContext(payload.context),
   };
 }
 
@@ -65,6 +67,7 @@ function validateEmail(email) {
 function getTaskMetadata({ payload, req, submittedAt }) {
   return {
     source: "contact-form",
+    context: payload.context,
     locale: payload.lang,
     pagePath: payload.pagePath || null,
     sourceUrl: payload.sourceUrl || null,
@@ -85,6 +88,7 @@ function buildTaskData({ payload, config, req, submittedAt }) {
     name: payload.name,
     email: payload.email,
     message: payload.message,
+    context: payload.context,
     pagePath: payload.pagePath,
     referrer: req.get("referer") || payload.sourceUrl || null,
     ip: firstForwardedIp(req.headers["x-forwarded-for"]) || req.ip || null,
@@ -130,8 +134,8 @@ router.post(
     if (typeof submitted.email !== "string" || submitted.email.length > 100) {
       return badRequest(res, '"email" must not exceed 100 characters');
     }
-    if (typeof submitted.message !== "string" || submitted.message.length > 1000) {
-      return badRequest(res, '"message" must not exceed 1000 characters');
+    if (typeof submitted.message !== "string" || submitted.message.length > INQUIRY_MESSAGE_LIMIT) {
+      return badRequest(res, `"message" must not exceed ${INQUIRY_MESSAGE_LIMIT} characters`);
     }
 
     const config = getContactMailConfig();
@@ -179,6 +183,7 @@ router.post(
         name: payload.name,
         email: payload.email,
         message: payload.message,
+        context: payload.context,
         pagePath: payload.pagePath,
         referrer: req.get("referer") || payload.sourceUrl || null,
         ip: firstForwardedIp(req.headers["x-forwarded-for"]) || req.ip || null,

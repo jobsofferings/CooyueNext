@@ -18,7 +18,7 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       const part = await reader.read()
       if (part.done) break
       bytes += part.value.byteLength
-      if (bytes > 16384) {
+      if (bytes > 65536) {
         await reader.cancel()
         return NextResponse.json({ ok: false, error: 'Request body too large' }, { status: 413 })
       }

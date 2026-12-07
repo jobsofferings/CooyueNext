@@ -173,17 +173,25 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 <span className="product-detail-top__family">{product.familyName}</span>
                 <h2 className="product-detail-top__title">{product.model}</h2>
                 <p className="product-detail-top__subtitle">{product.subtitle}</p>
-                <p className="product-detail-top__description">{product.description}</p>
+                {product.description !== product.subtitle && <p className="product-detail-top__description">{product.description}</p>}
                 <p className="product-detail-top__source-note">{companyCopy.productNote}</p>
+                <p><Link href={`/${params.lang}/purchasing`}>{params.lang === 'zh' ? '跨境采购条件与询盘清单' : 'International purchasing terms & RFQ checklist'}</Link></p>
                 {product.sourceUrl && (
                   <p className="product-detail-top__source-note">
                     <a className="product-detail-top__source-link" href={product.sourceUrl} target="_blank" rel="noopener noreferrer">
-                      {params.lang === 'zh' ? '查看来源资料' : 'View source documentation'}
+                      {product.sourceIsCatalog ? (params.lang === 'zh' ? '厂家产品目录（非型号资料）' : 'Manufacturer catalog (not model documentation)') : (params.lang === 'zh' ? '厂家型号资料' : 'Manufacturer model documentation')}
                       {product.sourceName ? ` · ${product.sourceName}` : ''}
                       <span className="fa fa-external-link-alt" aria-hidden="true"></span>
                     </a>
                   </p>
                 )}
+                {product.documents.length > 0 && <ul className="product-detail-top__documents">
+                  {product.documents.map((document) => <li key={document.url}><a href={document.url} target="_blank" rel="noopener noreferrer">{document.label}</a></li>)}
+                </ul>}
+                {product.documents.length > 0 && product.sourceUrl?.includes('hikmicrotech.com/') && <p className="product-detail-top__source-note">
+                  {params.lang === 'zh' ? '厂家限制 PDF 直链时，可从该型号的下载区打开资料：' : 'If the manufacturer blocks a direct PDF link, open the documents from this model’s downloads section: '}
+                  <a href={`${product.sourceUrl}#Downloads`} target="_blank" rel="noopener noreferrer">{params.lang === 'zh' ? '型号下载区' : 'Model downloads'}</a>
+                </p>}
                 <ul className="products-overview__badges list-unstyled">
                   {product.specs.map((spec) => (
                     <li key={spec}>{spec}</li>
@@ -193,7 +201,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                   <Link href={inquiryHref} className="thm-btn">
                     {copy.inquiryButton}
                   </Link>
-                  <a href={`mailto:${siteConfig.contact.email}`} className="product-detail-top__phone">
+                  <a href={`mailto:${siteConfig.contact.email}?subject=${encodeURIComponent(`RFQ: ${product.model}`)}&body=${encodeURIComponent(`${product.model}\n${siteConfig.siteUrl}/${params.lang}/products/${product.id}\n\n`)}`} className="product-detail-top__phone">
                     {siteConfig.contact.email}
                   </a>
                 </div>
@@ -218,7 +226,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 title={`${product.model} ${product.subtitle}`}
                 highlight={product.model}
               />
-              <p className="product-detail-overview__intro">{product.intro}</p>
+              {product.intro !== product.description && <p className="product-detail-overview__intro">{product.intro}</p>}
             </div>
             <div className="col-xl-5 col-lg-5">
               <div className="product-detail-overview__metrics">
@@ -253,6 +261,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
             <div className="col-xl-6 col-lg-6">
               <div className="product-detail-panel">
                 <h3 className="product-detail-panel__title">{copy.applicationsTitle}</h3>
+                {!product.applications.length && <p>{params.lang === 'zh' ? '请提供目标、工况和安装要求，以便确认具体应用适用性。' : 'Share your target, operating conditions and installation requirements to confirm application suitability.'}</p>}
                 <ul className="product-detail-panel__list list-unstyled">
                   {product.applications.map((item) => (
                     <li key={item}>

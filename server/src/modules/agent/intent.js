@@ -11,9 +11,17 @@ function mentionsComponent(text) {
 function hardConditions(query, items = []) {
   const text = String(query || "").normalize("NFKC");
   const intent = analyzeQuery(text);
-  const models = [...new Set(text.toLowerCase().match(/\b[a-z]{1,10}[-]?\d+[a-z0-9-]*\b/g) || [])]
-    .filter((model) => !["sf6", "ch4", "co2", "h2", "o2", "nh3", "c2h4"].includes(model));
   const products = items.filter((item) => item.type === "product");
+  const modelNames = [...new Set(products.map((item) => String(item.card.model || "").normalize("NFKC").toLowerCase()).filter(Boolean))];
+  const mentions = modelNames.flatMap((model) => {
+    const pattern = new RegExp(literalPattern(model).source.replace(/\s+/g, "\\s+"), "gi");
+    return [...text.matchAll(pattern)].map((match) => ({ model, start: match.index, end: match.index + match[0].length }));
+  }).filter((mention, _index, all) => !all.some((other) => other.model !== mention.model
+    && other.start <= mention.start && other.end >= mention.end && other.end - other.start > mention.end - mention.start));
+  const remaining = [...text].map((character, index) => mentions.some((mention) => index >= mention.start && index < mention.end) ? " " : character).join("");
+  const unknownModels = [...new Set(remaining.toLowerCase().match(/\b[a-z]{1,10}[-]?\d+[a-z0-9-]*\b/g) || [])]
+    .filter((model) => !["sf6", "ch4", "co2", "h2", "o2", "nh3", "c2h4"].includes(model) && !/^v\d+$/.test(model));
+  const models = [...new Set([...mentions.sort((left, right) => left.start - right.start).map((mention) => mention.model), ...unknownModels])];
   const series = [...new Set(text.toLowerCase().match(/\b[a-z]{2,10}\b/g) || [])]
     .filter((prefix) => products.some((item) => literalPattern(prefix, "-?\\d").test(`${item.card.model} ${item.card.name}`)));
   const categories = [...new Set(products.filter((item) => item.card.categoryName

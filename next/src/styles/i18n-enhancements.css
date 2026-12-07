@@ -2004,6 +2004,20 @@ button.mobile-nav__close {
   max-width: 760px;
 }
 
+.company-home .main-slider__static .main-slider__content > * {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: none;
+  animation: none;
+}
+
+.comparison-difference { background: #f0f8ff; }
+
+.purchasing-notice { padding: 20px; background: #f5f8fc; border-left: 4px solid #214e83; margin: 24px 0; }
+.purchasing-section { margin-bottom: 28px; }
+.purchasing-section h2 { font-size: 22px; line-height: 1.4; margin-bottom: 12px; }
+
 .main-slider__title {
   max-width: 720px;
 }

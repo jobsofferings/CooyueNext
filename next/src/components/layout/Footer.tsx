@@ -29,7 +29,7 @@ const footerGalleryItems = [
     slug: 'hikmicro-minie',
     name: 'HIKMICRO MiniE',
     image:
-      'https://jobsofferings.oss-cn-hangzhou.aliyuncs.com/cooyue_product/thermal-phone-modules/hikmicro-minie/01-73b39778c512.png',
+      '/assets/images/products/hikmicro-minie.jpg',
   },
   {
     slug: 'hikmicro-b20s',
@@ -83,6 +83,7 @@ export default function Footer() {
                   <li><Link href={getLocalizedHref('/about')}>{dict('About')}</Link></li>
                   <li><Link href={getLocalizedHref('/products')}>{dict('Products')}</Link></li>
                   <li><Link href={getLocalizedHref('/contact')}>{dict('Contact')}</Link></li>
+                  <li><Link href={getLocalizedHref('/purchasing')}>{lang === 'zh' ? '跨境采购须知' : 'International Purchasing'}</Link></li>
                 </ul>
               </div>
             </div>

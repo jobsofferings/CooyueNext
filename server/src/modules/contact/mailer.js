@@ -1,4 +1,5 @@
 const nodemailer = require("nodemailer");
+const { normalizeInquiryContext } = require("./payload");
 
 const DEFAULT_RECIPIENT_EMAIL = "a2821740092@gmail.com";
 const DEFAULT_FROM_NAME = "Cooyue Contact";
@@ -138,6 +139,7 @@ function buildContactEmail({
   name,
   email,
   message,
+  context,
   pagePath,
   referrer,
   ip,
@@ -146,6 +148,7 @@ function buildContactEmail({
   subjectPrefix = DEFAULT_SUBJECT_PREFIX,
 }) {
   const labels = getLocaleLabelSet(locale);
+  const inquiryContext = normalizeInquiryContext(context);
   const subject = String(
     String(locale || "").toLowerCase().startsWith("zh")
       ? `【${subjectPrefix}】${name}`
@@ -162,6 +165,7 @@ function buildContactEmail({
     `${labels.ip}: ${ip || "-"}`,
     `${labels.userAgent}: ${userAgent || "-"}`,
     `${labels.submittedAt}: ${submittedAt}`,
+    ...Object.entries(inquiryContext).map(([field, value]) => `Inquiry context (${field}, visitor-supplied): ${value}`),
     "",
     `${labels.message}:`,
     message,

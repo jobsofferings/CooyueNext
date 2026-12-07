@@ -69,7 +69,7 @@ async function main() {
     check((await service.confirm(draft.id, confirmation)).delivery === "sent", "mocked email delivered");
     check((await service.confirm(draft.id, confirmation)).delivery === "sent" && deliveries === 1, "idempotent email confirmation");
     check((await database.query("SELECT count(*)::int AS count FROM knowledge.inquiries WHERE id = $1 AND delivery_status = 'sent'", [draft.id])).rows[0].count === 1, "delivery recorded");
-    await assert.rejects(service.draft({ ...draftInput, requirements: "字".repeat(1001) }), /1000/); checks += 1;
+    await assert.rejects(service.draft({ ...draftInput, requirements: "字".repeat(5001) }), /5000/); checks += 1;
     const expired = await service.draft(draftInput);
     await database.query("UPDATE knowledge.inquiries SET expires_at = now() - INTERVAL '1 minute' WHERE id = $1", [expired.id]);
     await assert.rejects(service.confirm(expired.id, { ...confirmation, confirmationToken: expired.confirmationToken }), /expired/i); checks += 1;

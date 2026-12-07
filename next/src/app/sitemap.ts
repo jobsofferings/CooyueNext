@@ -6,7 +6,7 @@ import { getProducts } from '@/lib/products-api'
 
 export const revalidate = 300
 
-const pages = ['', '/products', '/about', '/contact', '/news', '/faq', '/careers']
+const pages = ['', '/products', '/about', '/contact', '/news', '/faq', '/purchasing']
 
 function pageUrl(locale: Locale, path: string) {
   return new URL(`/${locale}${path}`, siteConfig.siteUrl).href

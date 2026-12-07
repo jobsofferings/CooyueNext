@@ -24,7 +24,8 @@ function cosine(first, second) {
 }
 
 function modelMatch(item, model, direct = false) {
-  return literalPattern(model).test(`${item.card.model} ${item.card.name} ${item.card.id}${direct ? "" : ` ${item.text}`}`);
+  if (direct) return String(item.card.model).normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase() === model.trim().replace(/\s+/g, ' ').toLowerCase();
+  return literalPattern(model).test(`${item.card.model} ${item.card.name} ${item.card.id} ${item.text}`);
 }
 
 function eligible(item, conditions) {
@@ -62,7 +63,10 @@ function fuse(keyword, dense) {
 async function searchPublicContent({ pool, config, provider, input, message, previousQuery, previousConditions, locale, signal, onUsage, onEmbedding, trace, contentLoader = loadContent }) {
   const { items, newsUnavailable } = await contentLoader(pool, config, locale, signal, trace);
   const { query, conditions, intent } = resolveSearch({ input, message, previousQuery, previousConditions, items });
-  const candidates = items.filter((item) => (input.type === "all" || item.type === input.type) && eligible(item, conditions));
+  const directMatches = new Set(items.filter((item) => item.type === "product"
+    && conditions.models.some((model) => modelMatch(item, model, true))).map((item) => item.key));
+  const candidates = items.filter((item) => (input.type === "all" || item.type === input.type) && eligible(item, conditions)
+    && (!directMatches.size || item.type !== "product" || directMatches.has(item.key)));
   const queryFeatures = normalizeVector(features(query));
   const specificFeatures = Object.keys(queryFeatures).filter((key) => !genericFeatures.has(key) && !/^term:[\u4e00-\u9fff]$/.test(key));
   const keyword = candidates.map((item) => {
@@ -140,7 +144,7 @@ async function searchPublicContent({ pool, config, provider, input, message, pre
     matchReasons: [
       ...conditions.matched.map((condition) => `${item.evidence ? locale === "zh" ? "审核资料记录" : "Reviewed evidence" : locale === "zh" ? "公开产品资料" : "Public product content"}: ${condition.key}`),
       ...conditions.models.filter((model) => modelMatch(item, model)).map((model) => modelMatch(item, model, true)
-        ? `${locale === "zh" ? "型号匹配" : "Model match"}: ${model.toUpperCase()}`
+        ? `${locale === "zh" ? "精确型号匹配" : "Exact model match"}: ${model.toUpperCase()}`
         : locale === "zh" ? `公开资料提及 ${model.toUpperCase()} 组件或关联型号，不代表独立型号或兼容性确认` : `Public content mentions component/related model ${model.toUpperCase()}; standalone availability and compatibility are not confirmed`),
       ...conditions.series.map((prefix) => `${locale === "zh" ? "型号系列匹配" : "Model series match"}: ${prefix.toUpperCase()} (${item.card.model})`),
       ...(conditions.categories.length ? [`${locale === "zh" ? "公开产品分类" : "Public product category"}: ${item.card.categoryName}`] : []),

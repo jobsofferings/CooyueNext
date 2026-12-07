@@ -20,7 +20,7 @@ export default async function Home({ params: { lang } }: { params: { lang: Local
     <main className="company-home">
       <PagePlugins page="home" />
       <section className="main-slider">
-        <div className="main-slider__carousel owl-carousel owl-theme thm-owl__carousel" data-owl-options='{"loop": true, "items": 1, "navText": ["<span class=\"icon-left-arrow\"></span>","<span class=\"icon-right-arrow\"></span>"], "margin": 0, "dots": false, "nav": true, "animateOut": "slideOutDown", "animateIn": "fadeIn", "active": true, "smartSpeed": 1000, "autoplay": true, "autoplayTimeout": 7000, "autoplayHoverPause": false}'>
+        <div className="main-slider__carousel main-slider__static">
           <div className="item main-slider__slide-1">
             <div className="main-slider__bg" style={{ backgroundImage: 'url(/assets/images/backgrounds/slider-1-1.jpg)' }}></div>
             <div className="main-slider__shadow"></div>

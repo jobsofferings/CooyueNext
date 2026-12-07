@@ -33,7 +33,7 @@ Content-Type: application/json
 
 {"locale":"zh","question":"PV400 的红外分辨率是多少？","productSlugs":["guide-sensmart-pv400"]}
 
-### MUTATING: create a 30-minute preview; handwritten query + requirements <= 1000 characters
+### MUTATING: create a 30-minute preview; handwritten query + requirements <= 5000 characters
 POST {{baseUrl}}/api/knowledge/inquiries/draft
 Content-Type: application/json
 

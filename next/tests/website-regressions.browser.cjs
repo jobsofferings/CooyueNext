@@ -47,19 +47,19 @@ async function verifyContact(page, locale) {
   await page.reload({ waitUntil: 'networkidle' })
   await contactReady(page)
   assert.equal(await message.inputValue(), draft)
-  await message.fill('字'.repeat(999))
+  await message.fill('字'.repeat(4999))
   await message.press('End')
   await page.keyboard.type('x')
-  assert.match(await page.locator('.contact-page__message-count').innerText(), /1000\s*\/\s*1000/)
+  assert.match(await page.locator('.contact-page__message-count').innerText(), /5000\s*\/\s*5000/)
   assert.ok(await page.locator('.contact-page__message-limit').innerText())
   await page.keyboard.insertText('。')
-  assert.equal((await message.inputValue()).length, 1001)
+  assert.equal((await message.inputValue()).length, 5001)
   assert.equal(await message.getAttribute('aria-invalid'), 'true')
   assert.equal(await submit.isDisabled(), true)
   await page.keyboard.press('Backspace')
   assert.equal(await submit.isDisabled(), false)
-  await message.fill('粘贴内容'.repeat(400))
-  assert.equal((await message.inputValue()).length, 1600)
+  await message.fill('粘贴内容'.repeat(1400))
+  assert.equal((await message.inputValue()).length, 5600)
   assert.equal(await submit.isDisabled(), true)
   await message.fill(draft)
   await page.route('**/api/contact', (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ ok: false }) }))
@@ -93,7 +93,7 @@ async function verifyProductInquiry(page, locale) {
   await page.locator('input[name="name"]').fill('产品询盘测试')
   await page.locator('input[name="email"]').fill('website-regression@example.com')
   const messageLimit = Number((await page.locator('.contact-page__message-count').innerText()).split('/')[1].trim())
-  assert(messageLimit < 1000)
+  assert.equal(messageLimit, 5000)
   await message.fill('字'.repeat(messageLimit + 1))
   assert.equal(await page.locator('.contact-page__form button[type="submit"]').isDisabled(), true)
   await message.fill('字'.repeat(messageLimit))
@@ -110,10 +110,11 @@ async function verifyProductInquiry(page, locale) {
   })
   await page.locator('.contact-page__form button[type="submit"]').click()
   await page.waitForFunction(() => document.querySelector('textarea[name="message"]').value === '')
-  assert.match(submitted.message, /MiniE/)
+  assert.equal(submitted.context.productModel, 'MiniE')
+  assert.equal(submitted.context.productSlug, 'hikmicro-minie')
   assert.match(submitted.message, /请报价/)
   assert.match(submitted.pagePath, /product=hikmicro-minie/)
-  assert(submitted.message.length <= 1000)
+  assert(submitted.message.length <= 5000)
   await page.unroute('**/api/contact')
   await visit(page, `/${locale}/contact?product=guide-sensmart-pv400`)
   assert.match(await message.inputValue(), /PV400/)
@@ -123,10 +124,9 @@ async function verifyProductInquiry(page, locale) {
 async function verifyCategories(page, locale, width) {
   await visit(page, `/${locale}/products`)
   const categoryLinks = await page.locator('.main-header a[href*="/products#"]').evaluateAll((links) => links.map((link) => link.getAttribute('href')))
-  assert(categoryLinks.length >= 17)
+  assert(categoryLinks.length >= 16)
   for (const href of categoryLinks) {
     const anchor = href.split('#')[1]
-    assert.equal(await page.locator(`[id="${anchor}"]`).count(), 1, `Missing or duplicate category: ${anchor}`)
     await page.evaluate(() => window.scrollTo(0, 0))
     if (width < 1200) {
       await page.locator('.main-header .mobile-nav__toggler').click()
@@ -137,16 +137,14 @@ async function verifyCategories(page, locale, width) {
       await page.locator('.main-header li.dropdown').filter({ has: page.locator(`a[href="/${locale}/products"]`) }).hover()
       await page.locator(`.main-header a[href="${href}"]`).click()
     }
-    await page.waitForFunction((target) => {
-      const bounds = document.getElementById(target).getBoundingClientRect()
-      return bounds.top >= 0 && bounds.top < window.innerHeight && window.scrollY > 0
-    }, anchor)
+    await page.waitForFunction((target) => document.querySelector('#catalog-results select')?.value === target, anchor)
+    await page.waitForFunction(() => document.getElementById('catalog-results').getBoundingClientRect().top < window.innerHeight)
+    await page.waitForFunction((target) => window.location.hash === `#${target}`, anchor)
     assert.equal(new URL(page.url()).hash, `#${anchor}`)
   }
-  assert(await page.locator('#electronics .products-catalog__card, #electronics .products-catalog__empty').count() > 0)
-  assert(await page.locator('#infrared-products .products-catalog__categories a').count() >= 15)
+  assert.equal(await page.locator('a[href$="/products#electronics"]').count(), 0)
   await visit(page, `/${locale}/products#infrared-products`)
-  await page.waitForFunction(() => document.getElementById('infrared-products').getBoundingClientRect().top < window.innerHeight)
+  await page.waitForFunction(() => document.querySelector('#catalog-results select')?.value === 'infrared-products')
 }
 
 async function verifySourcesAndImages(page, locale) {

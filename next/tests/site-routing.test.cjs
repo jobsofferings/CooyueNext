@@ -88,7 +88,8 @@ test('sitemap includes public pages, guides and all localized catalog results', 
   const addresses = sitemap.map((entry) => entry.url)
   assert.equal(new Set(addresses).size, addresses.length)
   for (const locale of i18n.locales) {
-    for (const path of ['', '/products', '/about', '/contact', '/news', '/faq', '/careers', '/news/1', '/products/shared-model']) assert(addresses.includes(`https://www.cooyue.tech/${locale}${path}`), `${locale}${path}`)
+    for (const path of ['', '/products', '/about', '/contact', '/news', '/faq', '/purchasing', '/news/1', '/products/shared-model']) assert(addresses.includes(`https://www.cooyue.tech/${locale}${path}`), `${locale}${path}`)
+    assert(!addresses.includes(`https://www.cooyue.tech/${locale}/careers`))
   }
   assert(addresses.includes('https://www.cooyue.tech/en/news/2'))
   assert(addresses.includes('https://www.cooyue.tech/en/products/english-only'))
