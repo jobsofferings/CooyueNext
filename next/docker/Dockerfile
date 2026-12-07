@@ -39,7 +39,7 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # 执行生产构建 (需要 next.config.mjs 配置 output: 'standalone')
-RUN NODE_OPTIONS=--max-old-space-size=1024 yarn build
+RUN NODE_OPTIONS=--max-old-space-size=768 CIRCLE_NODE_TOTAL=2 yarn build
 
 # ================================
 # 阶段 3: 生产运行时

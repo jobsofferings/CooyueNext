@@ -19,7 +19,7 @@ bash deploy.sh
 - 敏感文件路径、疑似明文凭据、错误仓库/分支、检查过程中变动的文件会阻止自动提交。扫描只是安全防线，不能取代人工审查；不要将密钥写入普通源码。
 - Webhook 使用 `bash deploy.sh --pull-only`：只拉取部署，不替访客请求提交本地文件；工作区有改动时明确停止，不再自动 stash，因此不会默默漏掉暂存内容。
 - 旧版本的 `deploy.sh` 仅 stash 后拉取，不包含本地提交；该行为已替换。当前脚本限定 `/root/CooyueNext` 的 `main` 和既有 Cooyue `origin`。部署测试命令：`node --test server/tests/deploy-script.test.js`。
-- Compose 实际使用 `next/docker/Dockerfile`，不是根层备用的 `next/Dockerfile`；两者均复制并遵守 `next/yarn.lock`，关闭 Scarf 安装统计，并限制构建 Node 堆内存为 1024MB，避免小内存服务器构建失控。实际服务编排以根目录 `docker-compose.yml` 为准。
+- Compose 实际使用 `next/docker/Dockerfile`，不是根层备用的 `next/Dockerfile`；两者均复制并遵守 `next/yarn.lock`，关闭 Scarf 安装统计，并限制每个构建 Node 进程的堆内存为 768MB。当前 Next.js 14.2.15 通过构建阶段的 `CIRCLE_NODE_TOTAL=2` 将静态生成工作进程数限制为 1；该堆上限不是整个构建的总内存限制，构建期间仍须留足运行服务及系统内存。实际服务编排以根目录 `docker-compose.yml` 为准。
 - Next 构建时通过宿主机网关访问已运行的产品 API：构建参数 `SEO_API_URL` 默认是 `http://host.docker.internal:3001`，Compose 会注入对应的 host-gateway 映射。远程构建可用 `BUILD_API_URL` 覆盖。此配置不改变浏览器公网 API 地址，运行容器继续使用 `http://server:3001`；首次部署需要先提供可访问的后端。
 
 ---

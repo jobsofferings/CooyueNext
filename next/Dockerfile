@@ -20,7 +20,7 @@ FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN NODE_OPTIONS=--max-old-space-size=1024 NEXT_TELEMETRY_DISABLED=1 npm run build
+RUN NODE_OPTIONS=--max-old-space-size=768 CIRCLE_NODE_TOTAL=2 NEXT_TELEMETRY_DISABLED=1 npm run build
 
 RUN echo "Contents of /app after build:" && ls -la /app
 
