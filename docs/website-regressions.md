@@ -36,10 +36,13 @@ npm run test:rendering
 npm run test:routing
 npm run test:website:browser
 npm run test:layout:browser
+npm run test:content:browser
 npm run test:routing:browser
 ```
 
 浏览器测试默认连接 `http://127.0.0.1:3011`，可用 `COOYUE_TEST_ORIGIN` 切换环境。需要预先安装 Playwright 与 Chromium，也可通过 `PLAYWRIGHT_MODULE` 和 `PLAYWRIGHT_EXECUTABLE_PATH` 指定现有安装。
+
+目录、采购指南和 FAQ 的样式回归使用 `test:content:browser`，覆盖中英文、1440/1024/768/390/320px 五档视口、全部六篇指南、列表到详情的客户端跳转，以及筛选的点外部关闭、内部操作、Escape、焦点移出、重置和精确型号搜索。设置 `COOYUE_CONTENT_SCREENSHOTS` 可保存截图。样式对照 `origin/news.html`、`origin/news-details.html`、`origin/faq.html` 和 `origin/portfolio.html` 的标题层级、卡片间距、侧栏和折叠布局，保留现有真实内容，不恢复模板的虚构日期、评论或装饰文章图片。该测试不会提交询盘或发送邮件。
 
 新增测试覆盖中英文、1440px 桌面和 390px 窄屏，检查两次语言切换与浏览器返回、刷新恢复草稿、长度边界及粘贴、失败保留和成功清除、型号实际提交、所有菜单分类、来源链接、实物图与 404 返回入口。测试拦截联系提交，不发送真实邮件。
 
@@ -54,3 +57,12 @@ npm run test:routing:browser
 - 专项检查先连接本地生产构建及实际公开接口验证通过。完整网站回归期间上游出现 HTTP 429，为避免继续触发线上限流，后续使用已缓存的公开产品、分类及 SEO 数据构建本地只读快照，完整重跑以上三套浏览器检查；这些结果不代表线上接口通过压力或可用性测试。
 - 截图保存在 `/tmp/cooyue-five-fixes-screenshots/`；验证日志为 `/tmp/cooyue-five-fixes-*.log`。临时文件不随 Git 提交。
 - 本次仅修复列出的五项问题，没有部署线上，也没有变更 TLS 证书、助手检索逻辑或首页轮播加载逻辑。
+
+## 2026-12-08 目录、指南与 FAQ 样式验证
+
+- 对照原 HTML 调整目录卡片字号和品牌标签、指南列表行距与标题、详情正文和独立侧栏，以及 FAQ 双列布局、顶部留白和展开图标预留空间。
+- 采购筛选支持点外部、触屏点击外部、焦点移出及 Escape 收起，Escape 后焦点返回触发按钮；内部操作不收起、不丢失筛选条件。缩小面板与 Select，内移箭头，并删除中英文筛选说明文案。
+- 本地生产构建和 lint 通过，保留已有图片优化等警告；采购、渲染与路由单测 21/21 通过。
+- 专项浏览器回归在开发和生产构建均通过 10 组；原有首页布局回归通过 10 组，网站回归通过 16 组。覆盖中英文、五档视口及全部六篇指南；联系提交使用模拟响应，不发送真实邮件。
+- 本地检查使用已缓存的公开产品、分类和 SEO 数据只读快照，避免反复请求线上接口。生产构建截图保存在 `/tmp/cooyue-catalog-styles/production/`，日志为 `/tmp/cooyue-catalog-styles-*.log`；临时文件不提交。
+- 扩展 Agent 单测 20/21 通过，既有失败为 `agent-proxy.test.cjs` 仍断言 `DELETE` 未导出，而当前网关已导出 `DELETE = proxy`。相关测试及网关文件与本次修改前的 `HEAD` 完全一致，本次不修改该无关问题。

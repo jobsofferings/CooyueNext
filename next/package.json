@@ -12,6 +12,7 @@
     "test:buyer": "node --test tests/buyer-proxy.test.cjs tests/rendering-data.test.cjs tests/site-routing.test.cjs",
     "test:agent": "node --test tests/agent-*.test.cjs",
     "test:layout:browser": "node tests/company-layout.browser.cjs",
+    "test:content:browser": "node tests/content-layout.browser.cjs",
     "test:website:browser": "node tests/website-regressions.browser.cjs",
     "test:routing:browser": "node tests/site-routing.browser.cjs",
     "test:buyer:browser": "node tests/buyer-experience.browser.cjs",

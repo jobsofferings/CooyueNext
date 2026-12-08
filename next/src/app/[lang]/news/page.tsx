@@ -19,12 +19,21 @@ export default async function NewsPage({ params: { lang } }: { params: { lang: L
   return (
     <main>
       <PageHeader title={dict('News')} breadcrumbs={[{ label: dict('Home'), href: '/' }, { label: dict('News') }]} />
-      <section className="company-content">
+      <section className="news-page company-content">
         <div className="container">
           <SectionTitle tagline={dict('News')} title={copy.guidesTitle} />
           <p className="company-content__intro">{copy.guidesIntro}</p>
-          <div className="row">
-            {productGuides[lang].map((guide) => <div className="col-lg-4 col-md-6" key={guide.id}><article className="company-content__card"><p className="company-content__tag">{guide.category}</p><h2><Link href={`/${lang}/news/${guide.id}`}>{guide.title}</Link></h2><p>{guide.intro}</p><Link href={`/${lang}/news/${guide.id}`}>{dict('Read More')} <span className="fa fa-arrow-right" aria-hidden="true"></span></Link></article></div>)}
+          <div className="row news-page__grid">
+            {productGuides[lang].map((guide) => (
+              <div className="col-lg-4 col-md-6" key={guide.id}>
+                <article className="company-content__card news-page__card">
+                  <p className="company-content__tag">{guide.category}</p>
+                  <h2 className="news-one__title"><Link href={`/${lang}/news/${guide.id}`}>{guide.title}</Link></h2>
+                  <p>{guide.intro}</p>
+                  <Link href={`/${lang}/news/${guide.id}`} className="news-page__read-more">{dict('Read More')}<span className="icon-right-arrow" aria-hidden="true" /></Link>
+                </article>
+              </div>
+            ))}
           </div>
         </div>
       </section>

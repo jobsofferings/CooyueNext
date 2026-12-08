@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Locale } from '@/i18n-config'
 import type { ProductFamilySection } from '@/lib/products-api'
 import styles from './catalog.module.css'
@@ -25,6 +25,7 @@ export default function ProductCatalog({ sections, lang, contactLabel, viewLabel
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({})
+  const dropdownRef = useRef<HTMLDetailsElement>(null)
   const products = useMemo(() => sections.flatMap((section) => section.products.map((product) => ({ ...product, section }))), [sections])
   const categoryIds = (category: string, visited = new Set<string>()): string[] => {
     if (visited.has(category)) return []
@@ -32,6 +33,28 @@ export default function ProductCatalog({ sections, lang, contactLabel, viewLabel
     return [category, ...(sections.find((section) => section.id === category)?.children || []).flatMap((child) => categoryIds(child.id, visited))]
   }
   const emptyCategoryAnchors = sections.filter((section) => !section.products.length)
+
+  useEffect(() => {
+    const closeOutside = (event: Event) => {
+      const dropdown = dropdownRef.current
+      if (dropdown?.open && event.target instanceof Node && !dropdown.contains(event.target)) dropdown.open = false
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      const dropdown = dropdownRef.current
+      if (event.key === 'Escape' && dropdown?.open) {
+        dropdown.open = false
+        dropdown.querySelector('summary')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('focusin', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('focusin', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [])
 
   useEffect(() => {
     const syncCategory = (category = window.location.hash.slice(1)) => {
@@ -91,7 +114,7 @@ export default function ProductCatalog({ sections, lang, contactLabel, viewLabel
       <label className={styles.search}>{chinese ? '搜索品牌或型号' : 'Search brand or model'}
         <input type="search" value={query} placeholder={chinese ? '例如 MiniE' : 'For example, MiniE'} onChange={(event) => { setQuery(event.target.value); setPage(1) }} />
       </label>
-      <details className={styles.dropdown} onKeyDown={(event) => { if (event.key === 'Escape') event.currentTarget.open = false }}>
+      <details ref={dropdownRef} className={styles.dropdown}>
         <summary>{chinese ? '采购筛选' : 'Filter products'}{activeCount ? ` (${activeCount})` : ''}</summary>
         <div className={styles.filters}>
           <label>{chinese ? '产品分类' : 'Category'}<select aria-label={chinese ? '产品分类' : 'Category'} value={filters.category} onChange={(event) => updateFilter('category', event.target.value)}>
@@ -103,7 +126,6 @@ export default function ProductCatalog({ sections, lang, contactLabel, viewLabel
             {values.map((value) => <option key={value} value={value}>{value}</option>)}
             <option value={UNKNOWN}>{chinese ? '待确认 / 未列出' : 'Not listed / to confirm'}</option>
           </select></label>)}
-          <p>{chinese ? '筛选只依据已列资料；未列参数不代表不支持。不同用途的设备不可直接互换。' : 'Filters use listed specifications only; missing data does not mean unsupported. Products for different applications are not interchangeable.'}</p>
           <button type="button" onClick={reset}>{chinese ? '清除筛选' : 'Clear filters'}</button>
         </div>
       </details>
