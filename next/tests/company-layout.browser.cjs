@@ -26,6 +26,8 @@ function contrastRatio(foreground, background) {
 
 async function verifyHome(page, locale, width) {
   await page.goto(`${origin}/${locale}`, { waitUntil: 'networkidle' })
+  assert.equal(await page.locator('.contact-page__draft-note').count(), 0, 'Home inquiry form must not render the removed contact notices')
+  assert.doesNotMatch(await page.locator('.contact-page__form').innerText(), /草稿保存在当前浏览器标签页中|邮件会附带当前产品或来源页面|Your draft stays in this browser tab|The email includes the product or referring page/)
   for (const image of await page.locator('.project-two__img img').all()) {
     await image.scrollIntoViewIfNeeded()
     await image.evaluate((element) => element.decode())

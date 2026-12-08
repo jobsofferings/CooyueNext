@@ -11,6 +11,8 @@ async function visit(page, path) {
 
 async function contactReady(page) {
   await page.locator('textarea[name="message"]:enabled').waitFor()
+  assert.equal(await page.locator('.contact-page__draft-note').count(), 0, 'Removed contact notices must not render')
+  assert.doesNotMatch(await page.locator('.contact-page__form').innerText(), /草稿保存在当前浏览器标签页中|邮件会附带当前产品或来源页面|Your draft stays in this browser tab|The email includes the product or referring page/)
 }
 
 async function switchLanguage(page, locale) {

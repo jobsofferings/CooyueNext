@@ -20,8 +20,46 @@ async function screenshot(page, name) {
   if (screenshotDirectory) await page.screenshot({ path: join(screenshotDirectory, `${name}.png`), fullPage: true })
 }
 
+async function verifyCatalogHeading(page, locale, width) {
+  const layout = await page.locator('.products-catalog').evaluate((section) => {
+    const title = section.querySelector('.section-title')
+    const heading = title.querySelector('h2')
+    const highlight = heading.querySelector('span')
+    const prefix = document.createRange()
+    prefix.selectNodeContents(heading.firstChild)
+    const button = section.querySelector('a[href$="/search"]')
+    const note = section.querySelector('.catalog-reference-note')
+    const bounds = (element) => {
+      const rectangle = element.getBoundingClientRect()
+      return { top: rectangle.top, bottom: rectangle.bottom, left: rectangle.left, right: rectangle.right }
+    }
+    return {
+      section: bounds(section),
+      title: bounds(title),
+      heading: bounds(heading),
+      button: bounds(button),
+      note: bounds(note),
+      highlightDisplay: getComputedStyle(highlight).display,
+      prefixLineCount: prefix.getClientRects().length,
+      highlightLines: [...highlight.getClientRects()].map(({ left, right }) => ({ left, right })),
+      underlineDisplay: getComputedStyle(highlight, '::before').display,
+    }
+  })
+  assert(layout.title.top - layout.section.top >= 64, 'Catalog heading must retain section spacing')
+  assert(layout.button.top - layout.title.bottom >= 20, 'Search action must sit below the heading without covering its tagline')
+  assert(layout.note.top - layout.button.bottom >= 28, 'Catalog reference note must be separated from the search action')
+  assert.equal(layout.highlightDisplay, locale === 'zh' ? 'inline-block' : 'inline', 'Keep the Chinese product phrase together while allowing English words to wrap')
+  if (locale === 'zh') assert.equal(layout.prefixLineCount, 1, 'Do not split the Chinese heading prefix across lines')
+  assert.equal(layout.underlineDisplay, 'none', 'A multi-line highlight must not use an absolutely positioned underline')
+  for (const bounds of [layout.heading, layout.button, ...layout.highlightLines]) {
+    assert(bounds.left >= 0 && bounds.right <= width + 1, 'Catalog heading and action must stay inside the viewport')
+  }
+  if (screenshotDirectory) await page.locator('.products-catalog__header').screenshot({ path: join(screenshotDirectory, `${locale}-${width}-catalog-heading.png`) })
+}
+
 async function verifyCatalog(page, locale, width) {
   await visit(page, `/${locale}/products#infrared-products`)
+  await verifyCatalogHeading(page, locale, width)
   const catalog = page.locator('#catalog-results')
   const dropdown = catalog.locator('details')
   const summary = dropdown.locator('summary')

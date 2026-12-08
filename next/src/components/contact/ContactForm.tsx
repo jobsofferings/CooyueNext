@@ -34,7 +34,6 @@ const STATUS_COPY = {
     error: 'Could not send your message. Try again later.',
     required: 'Please fill in your name, email, and message.',
     product: 'Product inquiry',
-    draft: 'Your draft stays in this browser tab and is cleared after a successful submission.',
     limit: 'Character limit reached. Additional text is kept, but must be shortened before sending.',
     exceeded: 'Your message exceeds the character limit. Your text is kept; please shorten it before sending.',
   },
@@ -44,7 +43,6 @@ const STATUS_COPY = {
     error: '暂时无法发送，请稍后再试。',
     required: '请填写姓名、邮箱和留言。',
     product: '咨询产品',
-    draft: '草稿保存在当前浏览器标签页中，发送成功后清除。',
     limit: '已达到字数上限。继续输入的内容会保留，但发送前需要删减。',
     exceeded: '留言超出字数上限，内容已保留，请删减后再发送。',
   },
@@ -207,8 +205,6 @@ export function ContactForm({ lang, pagePath, labels, initialValues, product, co
                   {status.kind === 'sending' ? copy.sending : labels.submit}
                 </button>
               </div>
-              <p className="contact-page__draft-note">{copy.draft}</p>
-              <p className="contact-page__draft-note">{lang === 'zh' ? '邮件会附带当前产品或来源页面，便于销售理解您的需求；不会占用留言字数。' : 'The email includes the product or referring page to help sales understand your request, without using your message allowance.'}</p>
               {status.message ? (
                 <p
                   role="status"

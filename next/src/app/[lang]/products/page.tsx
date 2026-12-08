@@ -203,17 +203,17 @@ export default async function ProductsPage({
 
       <section className="products-catalog">
         <div className="container">
-          <p className="text-center">
+          <div className="products-catalog__header" lang={lang}>
+            <SectionTitle
+              tagline={lang === 'zh' ? '产品目录' : 'Catalog'}
+              title={lang === 'zh' ? '按类别查看红外设备与组件' : 'Browse infrared equipment and components'}
+              highlight={lang === 'zh' ? '红外设备与组件' : 'infrared equipment and components'}
+              align="center"
+            />
             <Link href={`/${lang}/search`} className="thm-btn">
               {lang === 'zh' ? '搜索产品 · 对比与询盘' : 'Find Products · Compare & Inquire'}
             </Link>
-          </p>
-          <SectionTitle
-            tagline={lang === 'zh' ? '产品目录' : 'Catalog'}
-            title={lang === 'zh' ? '按类别查看红外设备与组件' : 'Browse infrared equipment and components'}
-            highlight={lang === 'zh' ? '红外设备与组件' : 'infrared equipment and components'}
-            align="center"
-          />
+          </div>
           <p className="catalog-reference-note">{getCompanyContent(lang).referenceText}</p>
           {sections.length === 0 ? (
             <p className="text-center">{copy.empty}</p>

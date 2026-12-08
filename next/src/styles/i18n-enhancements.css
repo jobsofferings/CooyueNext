@@ -331,6 +331,58 @@
   background: linear-gradient(180deg, #f6f8fb 0%, #ffffff 100%);
 }
 
+.products-catalog__header {
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+  margin-bottom: 36px;
+  text-align: center;
+}
+
+.products-catalog__header .section-title {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.products-catalog__header .section-title__title {
+  max-width: 24ch;
+  margin: 10px auto 0;
+  font-size: clamp(30px, 4vw, 46px);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.products-catalog__header .section-title__title span {
+  display: inline;
+  text-decoration: underline;
+  text-decoration-color: var(--sinace-base);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.12em;
+}
+
+.products-catalog__header .section-title__title span::before {
+  display: none;
+}
+
+.products-catalog__header:lang(zh) .section-title__title {
+  text-wrap: wrap;
+}
+
+.products-catalog__header:lang(zh) .section-title__title span {
+  display: inline-block;
+}
+
+.products-catalog__header .thm-btn {
+  max-width: 100%;
+  padding: 16px 20px;
+  line-height: 24px;
+}
+
+.products-catalog .catalog-reference-note {
+  margin-top: 0;
+}
+
 .products-catalog__list {
   margin-top: 55px;
 }
@@ -1733,8 +1785,7 @@ button.mobile-nav__close {
   text-decoration: underline;
 }
 
-.contact-page__message-count,
-.contact-page__draft-note {
+.contact-page__message-count {
   color: #475467;
   font-size: 14px;
   line-height: 1.6;
@@ -1748,10 +1799,6 @@ button.mobile-nav__close {
   color: #b42318;
   font-size: 14px;
   line-height: 1.6;
-}
-
-.contact-page__draft-note {
-  margin-top: 12px;
 }
 
 .product-detail-top__source-link {
