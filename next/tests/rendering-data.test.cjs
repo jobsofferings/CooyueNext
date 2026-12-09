@@ -3,6 +3,8 @@ const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
 const { resolve } = require('node:path')
 const { runInNewContext } = require('node:vm')
+const { createElement } = require('react')
+const { renderToStaticMarkup } = require('react-dom/server')
 const typescript = require('typescript')
 
 function loadModule(filename, fetcher, mocks = {}) {
@@ -34,6 +36,47 @@ const completeProduct = {
   ...product, name: 'Example', short_description: '', description: '', images: [], tags: [],
   specifications: {}, extra: {}, display_order: 0,
 }
+
+function renderProductMetrics(count, labels = { showMoreLabel: 'Show more', showLessLabel: 'Show less' }) {
+  const module = { exports: {} }
+  const source = readFileSync(resolve(__dirname, '../src/components/products/ProductMetrics.tsx'), 'utf8')
+  const compiled = typescript.transpileModule(source, { compilerOptions: {
+    module: typescript.ModuleKind.CommonJS, target: typescript.ScriptTarget.ES2022, jsx: typescript.JsxEmit.ReactJSX,
+  } }).outputText
+  runInNewContext(compiled, { module, exports: module.exports, require })
+  const metrics = Array.from({ length: count }, (_item, index) => ({ label: `Metric ${index + 1}`, value: `Value ${index + 1}` }))
+  return renderToStaticMarkup(createElement(module.exports.default, { metrics, ...labels }))
+}
+
+test('short product metric lists remain fully visible without a disclosure', () => {
+  for (const count of [0, 1, 2, 3]) {
+    const html = renderProductMetrics(count)
+    assert.doesNotMatch(html, /<details/)
+    assert.equal((html.match(/class="product-detail-overview__metric"/g) || []).length, count)
+  }
+})
+
+test('long product metric lists preview three items and retain the rest in closed server-rendered details', () => {
+  for (const count of [4, 17]) {
+    const html = renderProductMetrics(count)
+    const [preview, disclosure] = html.split('<details')
+    assert.equal((preview.match(/class="product-detail-overview__metric"/g) || []).length, 3)
+    assert.equal((disclosure.match(/class="product-detail-overview__metric"/g) || []).length, count - 3)
+    assert.doesNotMatch(html, /<details[^>]*\bopen/)
+    assert(html.includes(`Show more (${count - 3})`))
+    assert(html.includes('Show less'))
+    for (let index = 1; index <= count; index += 1) {
+      assert.equal(html.split(`>Metric ${index}<`).length - 1, 1, 'Each metric must remain in the HTML exactly once')
+      assert(html.includes(`>Value ${index}<`))
+    }
+  }
+})
+
+test('product metric disclosure accepts localized labels', () => {
+  const html = renderProductMetrics(5, { showMoreLabel: '展开更多', showLessLabel: '收起' })
+  assert(html.includes('展开更多 (2)'))
+  assert(html.includes('收起'))
+})
 
 test('cards expose images and factual purchase filters, not display resolution', () => {
   const api = productsApi()

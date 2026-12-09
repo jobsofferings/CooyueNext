@@ -14,6 +14,7 @@ import {
   toProductDetail,
 } from '@/lib/products-api'
 import { getSeoByPath, extractSeoMeta } from '@/lib/seo-api'
+import ProductMetrics from '@/components/products/ProductMetrics'
 import Pv400Experience from '@/components/products/pv400/Pv400Experience'
 import ImagingKitExperience from '@/components/products/imaging-kit/ImagingKitExperience'
 import { imagingKitSlug } from '@/components/products/imaging-kit/imaging-kit-data'
@@ -48,6 +49,8 @@ const detailCopy: Record<
     inquiryButton: string
     relatedButton: string
     imagePendingLabel: string
+    showMoreLabel: string
+    showLessLabel: string
   }
 > = {
   zh: {
@@ -62,6 +65,8 @@ const detailCopy: Record<
     inquiryButton: '联系销售团队',
     relatedButton: '查看详情',
     imagePendingLabel: '暂无产品图',
+    showMoreLabel: '展开更多',
+    showLessLabel: '收起',
   },
   en: {
     backLabel: 'Back to Products',
@@ -76,6 +81,8 @@ const detailCopy: Record<
     inquiryButton: 'Talk to Sales',
     relatedButton: 'View Detail',
     imagePendingLabel: 'Image pending',
+    showMoreLabel: 'Show more',
+    showLessLabel: 'Show less',
   },
 }
 
@@ -229,14 +236,11 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
               {product.intro !== product.description && <p className="product-detail-overview__intro">{product.intro}</p>}
             </div>
             <div className="col-xl-5 col-lg-5">
-              <div className="product-detail-overview__metrics">
-                {product.metrics.map((metric) => (
-                  <div key={`${metric.label}-${metric.value}`} className="product-detail-overview__metric">
-                    <span className="product-detail-overview__metric-value">{metric.value}</span>
-                    <p>{metric.label}</p>
-                  </div>
-                ))}
-              </div>
+              <ProductMetrics
+                metrics={product.metrics}
+                showMoreLabel={copy.showMoreLabel}
+                showLessLabel={copy.showLessLabel}
+              />
             </div>
           </div>
         </div>

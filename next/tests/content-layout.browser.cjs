@@ -189,6 +189,45 @@ async function verifyGuide(page, locale, width) {
   if (page.url().endsWith('/news/1')) await screenshot(page, `${locale}-${width}-news-detail`)
 }
 
+async function verifyProductMetrics(page, locale, width) {
+  await visit(page, `/${locale}/products/hikmicro-minie`)
+  const overview = page.locator('.product-detail-overview')
+  const metrics = overview.locator('.product-detail-overview__metric')
+  const visibleMetrics = overview.locator('.product-detail-overview__metric:visible')
+  const details = overview.locator('details')
+  const summary = details.locator('summary')
+  const count = await metrics.count()
+  const showMore = `${locale === 'zh' ? '展开更多' : 'Show more'} (${count - 3})`
+  const showLess = locale === 'zh' ? '收起' : 'Show less'
+  assert(count > 3, 'The long-metadata fixture must include additional metrics')
+  assert.equal(await visibleMetrics.count(), 3)
+  assert(!(await details.evaluate((element) => element.open)))
+  assert.equal((await summary.innerText()).trim(), showMore)
+  const collapsedHeight = (await overview.boundingBox()).height
+  assert(collapsedHeight < 850, 'Collapsed metadata must not leave a tall blank overview')
+  await verifyBounds(page)
+  await screenshot(page, `${locale}-${width}-product-metrics-collapsed`)
+
+  await summary.click()
+  await page.waitForFunction(() => document.querySelector('.product-detail-overview details')?.open)
+  assert.equal(await visibleMetrics.count(), count, 'Expanding must reveal every metric')
+  assert.equal((await summary.innerText()).trim(), showLess)
+  assert((await overview.boundingBox()).height > collapsedHeight)
+  await verifyBounds(page)
+  await summary.press('Enter')
+  await page.waitForFunction(() => !document.querySelector('.product-detail-overview details')?.open)
+  assert.equal(await visibleMetrics.count(), 3)
+  assert.equal((await summary.innerText()).trim(), showMore)
+  assert(Math.abs((await overview.boundingBox()).height - collapsedHeight) <= 1, 'Collapsing must reclaim the extra space')
+  await summary.press('Space')
+  await page.waitForFunction(() => document.querySelector('.product-detail-overview details')?.open)
+  assert.equal(await visibleMetrics.count(), count, 'The disclosure must also support the Space key')
+
+  await visit(page, `/${locale}/products/flir-one-pro`)
+  assert.equal(await page.locator('.product-detail-overview__metric:visible').count(), 3)
+  assert.equal(await page.locator('.product-detail-overview details').count(), 0, 'Short metric lists must not show a redundant toggle')
+}
+
 async function verifyFaq(page, locale, width) {
   await visit(page, `/${locale}/faq`)
   const faq = page.locator('.faq-page')
@@ -236,10 +275,11 @@ async function main() {
         const errors = []
         page.on('pageerror', (error) => errors.push(error.message))
         await verifyCatalog(page, locale, width)
+        await verifyProductMetrics(page, locale, width)
         await verifyNews(page, locale, width)
         await verifyFaq(page, locale, width)
         assert.deepEqual(errors, [], 'Content pages must not emit browser errors')
-        console.log(`PASS ${locale} ${width}px: catalog filters, news grid, all six guides and FAQ`)
+        console.log(`PASS ${locale} ${width}px: catalog filters, product metrics, news grid, all six guides and FAQ`)
         await context.close()
       }
     }
